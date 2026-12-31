@@ -28,7 +28,7 @@ test("offers a job again only when its chat was closed under it", async () => {
     fs.rmSync(dir, { recursive: true, force: true });
     const n = new Notes(dir);
     n.write(snap(chat({ jobs: [j] })));
-    return (await n.cutOff(procs(...list), folders, now)).map((x) => x.at);
+    return (await n.cutOff(async () => list && procs(...list), folders, now)).map((x) => x.at);
   };
   const done = path.join(home, "done.output");
   fs.writeFileSync(done, "40/40\n\n[exited with code 0]\n");
@@ -40,6 +40,7 @@ test("offers a job again only when its chat was closed under it", async () => {
   assert.deepEqual(await go(job(), [[50, 900_000, "other"]]), ["12 of 40"], "its number was used again by something else");
   assert.deepEqual(await go(job(), [[40, 0, "/x/claude"]]), [], "stopped on purpose, the chat is still open");
   assert.deepEqual(await go(job({ output: done }), []), [], "it had finished");
+  assert.deepEqual(await go(job(), undefined), ["12 of 40"], "no list of programs, and nothing has the chat's number");
   assert.deepEqual(await go(job(), [], ["/other"]), [], "belongs to another window");
   assert.equal(fs.readdirSync(dir).length, 1, "and is left for that window");
   assert.deepEqual(await go(job(), [], ["/w"], 10 * 86_400_000), [], "too old to matter");
@@ -49,7 +50,16 @@ test("only one window offers a job", async () => {
   const dir = path.join(home, "race");
   const [a, b] = [new Notes(dir), new Notes(dir)];
   a.write(snap(chat({ jobs: [job()] })));
-  assert.deepEqual([(await a.cutOff(new Map(), ["/w"], 20_000)).length, (await b.cutOff(new Map(), ["/w"], 20_000)).length], [1, 0]);
+  assert.deepEqual([(await a.cutOff(async () => new Map(), ["/w"], 20_000)).length, (await b.cutOff(async () => new Map(), ["/w"], 20_000)).length], [1, 0]);
+});
+
+test("forgets a job that ended while its chat stayed open", async () => {
+  const dir = path.join(home, "ended");
+  const n = new Notes(dir);
+  n.write(snap(chat({ jobs: [job()] })));
+  assert.equal(fs.readdirSync(dir).length, 1);
+  n.write(snap(chat({ jobs: [job({ ended: { at: 1, result: "stopped" } })] })));
+  assert.equal(fs.readdirSync(dir).length, 0);
 });
 
 test("says plainly what was cut off", () => {
@@ -68,14 +78,19 @@ test("finds chats by what was said, with typos, and reads only what is new", asy
   fs.writeFileSync(file("b"), say("user", "why is the kettle slow") + JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "tool_result", content: "checkout" }] } }) + "\n");
   fs.writeFileSync(file("c"), say("user", "checkout from a script", { entrypoint: "sdk-cli" }));
   fs.writeFileSync(file("d"), say("user", "checkout in temp", { cwd: "/private/tmp/x" }));
+  fs.writeFileSync(file("e"), say("user", "checkout by a robot", { cwd: "/Users/a/.robot/runs/1/repo" }));
+  fs.writeFileSync(file("f"), say("user", "tidy my dotfiles", { cwd: "/Users/a/.config/nvim" }));
+  fs.writeFileSync(file("g"), say("user", "fix the server", { cwd: "/var/www/site" }));
+  fs.writeFileSync(file("h"), say("user", "work in a worktree", { cwd: "/Users/a/shop/.claude/worktrees/one/src" }));
   const lib = new Library(root);
-  assert.equal(await lib.refresh(), 2);
+  assert.equal(await lib.refresh(), 5);
   const ids = (q) => search(lib.all(), q).map((h) => h.id);
   assert.deepEqual(ids("checkout green"), ["a"]);
   assert.deepEqual(ids("chekcout"), ["a"], "typo");
   assert.deepEqual(ids("checkout kettle"), [], "every word has to be there");
   assert.deepEqual(ids("pancake"), [], "hidden notes are not things people said");
   assert.deepEqual(ids("shop"), ["a"], "titles count");
+  assert.deepEqual([ids("dotfiles"), ids("server"), ids("worktree")], [["f"], ["g"], ["h"]], "real work in unusual places");
   assert.equal(search(lib.all(), "kettle")[0].title, "why is the kettle slow");
   const line = say("user", "now add a tea timer");
   fs.appendFileSync(file("b"), line.slice(0, 40));

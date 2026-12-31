@@ -2,8 +2,9 @@ import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
 import { Worker } from "worker_threads";
-import { HOME } from "./probe";
+import { showPage } from "./page";
 import type { Hit } from "./search";
+import { claudeHome, samePath } from "./system";
 import { ago } from "./words";
 
 const REST = 5 * 60_000;
@@ -26,7 +27,7 @@ class Searcher {
     clearTimeout(this.rest);
     this.rest = setTimeout(() => this.stop(), REST);
     if (!this.worker) {
-      const w = (this.worker = new Worker(path.join(__dirname, "searchWorker.js"), { workerData: path.join(HOME, "projects") }));
+      const w = (this.worker = new Worker(path.join(__dirname, "searchWorker.js"), { workerData: path.join(claudeHome(), "projects") }));
       w.on("message", (a: Answer) => {
         this.waiting.get(a.n)?.ok(a);
         this.waiting.delete(a.n);
@@ -47,7 +48,8 @@ class Searcher {
   }
 }
 
-export const folders = () => (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
+export const folders = () => (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === "file").map((f) => f.uri.fsPath);
+const isHere = (dir: string) => folders().some((f) => samePath(f, dir));
 
 export class Finder {
   private searcher = new Searcher();
@@ -94,7 +96,7 @@ export class Finder {
   }
 
   private async open(hit: Hit) {
-    if (folders().includes(hit.cwd)) return openChat(hit.id);
+    if (isHere(hit.cwd)) return openChat(hit.id);
     if (fs.existsSync(hit.cwd)) {
       // Claude only opens a chat in its own folder's window, so leave a note for that window.
       fs.mkdirSync(this.storage, { recursive: true });
@@ -104,7 +106,7 @@ export class Finder {
     }
     const { text } = await this.searcher.ask({ read: hit.id });
     void vscode.window.showInformationMessage(`${hit.cwd} is gone, so this chat can be read but not continued.`);
-    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: "markdown", content: `# ${hit.title}\n\n${text ?? ""}` }));
+    await showPage(`${hit.title}.md`, `# ${hit.title}\n\n${text ?? ""}`);
   }
 
   private wish = () => path.join(this.storage, "open-chat.json");
@@ -114,7 +116,7 @@ export class Finder {
     try {
       const w = JSON.parse(fs.readFileSync(this.wish(), "utf8"));
       if (Date.now() - w.at > 60_000) return fs.unlinkSync(this.wish());
-      if (!folders().includes(w.cwd)) return;
+      if (!isHere(w.cwd)) return;
       fs.unlinkSync(this.wish());
       await openChat(w.id);
     } catch {
@@ -133,7 +135,7 @@ function tabOf(name: string): vscode.Tab | undefined {
 
 export async function openChat(id: string, message?: { text: string; name: string }) {
   const claude = vscode.extensions.getExtension("anthropic.claude-code");
-  if (!claude) throw new Error("the Claude Code extension is not installed");
+  if (!claude) return inTerminal(id, message?.text);
   await claude.activate();
   const open = message && tabOf(message.name);
   await vscode.commands.executeCommand("claude-vscode.editor.open", id, open ? undefined : message?.text);
@@ -151,4 +153,15 @@ export async function openChat(id: string, message?: { text: string; name: strin
   await vscode.commands.executeCommand("editor.action.clipboardPasteAction");
   await new Promise((ok) => setTimeout(ok, 600));
   await vscode.env.clipboard.writeText(before);
+}
+
+/** For people who use Claude Code only in the terminal. */
+async function inTerminal(id: string, text?: string) {
+  if (!/^[\w-]+$/.test(id)) throw new Error("its name is not one Claude uses");
+  const terminal = vscode.window.createTerminal({ name: "Claude", cwd: folders()[0] });
+  terminal.show();
+  terminal.sendText(`claude --resume ${id}`);
+  if (!text) return;
+  await vscode.env.clipboard.writeText(text);
+  void vscode.window.showInformationMessage("The message is copied. Paste it into the chat.");
 }

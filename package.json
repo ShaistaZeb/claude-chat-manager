@@ -1,8 +1,8 @@
 {
   "name": "kettle",
   "displayName": "Kettle",
-  "description": "Keeps an eye on your Claude Code chats: shows how far they are, calls you when they need you, and clears up after them.",
-  "version": "0.3.0",
+  "description": "See how far your Claude Code chats are, hear when they need you, find old chats, and keep a restart from killing long jobs.",
+  "version": "1.0.0",
   "publisher": "zeb",
   "license": "MIT",
   "private": true,
@@ -10,13 +10,13 @@
     "vscode": "^1.93.0"
   },
   "categories": [
+    "AI",
     "Other"
   ],
   "extensionKind": [
-    "ui",
     "workspace"
   ],
-  "main": "./out/extension.js",
+  "main": "./dist/extension.js",
   "activationEvents": [
     "onStartupFinished"
   ],
@@ -132,14 +132,34 @@
             "Only when Claude needs you",
             "Off"
           ],
-          "description": "When to make a sound. It stays quiet while VS Code is the app in front."
+          "description": "When to make a sound. It stays quiet while you are in the editor.",
+          "order": 1,
+          "scope": "application"
         },
         "kettle.volume": {
           "type": "number",
           "default": 0.6,
           "minimum": 0.1,
           "maximum": 1,
-          "description": "How loud the sounds are."
+          "description": "How loud the sounds are. On Windows the system volume is used instead.",
+          "order": 2,
+          "scope": "application"
+        },
+        "kettle.restartWarning": {
+          "type": "boolean",
+          "default": true,
+          "order": 3,
+          "description": "Ask before a reload, close or quit that would stop work Claude is doing."
+        },
+        "kettle.keep": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "order": 4,
+          "scope": "machine",
+          "markdownDescription": "Files and folders that **Clean Up Leftovers** must never touch, such as `~/keep-this`."
         }
       }
     },
@@ -611,11 +631,26 @@
     "compile": "tsc -p .",
     "test": "npm run compile && node --test test/*.test.js",
     "look": "npm run compile && node test/look.js",
-    "vscode:prepublish": "npm run compile"
+    "build": "esbuild src/extension.ts src/searchWorker.ts --bundle --platform=node --target=node18 --external:vscode --outdir=dist --minify",
+    "vscode:prepublish": "tsc -p . --noEmit && npm run build",
+    "package": "npx @vscode/vsce package --allow-missing-repository --out kettle.vsix"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/vscode": "^1.93.0",
+    "esbuild": "^0.28.2",
     "typescript": "^5.4.0"
-  }
+  },
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#2f474d",
+    "theme": "dark"
+  },
+  "keywords": [
+    "claude",
+    "claude code",
+    "progress",
+    "notification",
+    "agent"
+  ]
 }

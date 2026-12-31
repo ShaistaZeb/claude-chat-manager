@@ -1,5 +1,5 @@
-@font-face { font-family: "Plus Jakarta Sans"; font-weight: 500; src: url("PlusJakartaSans_500Medium.ttf"); }
-@font-face { font-family: "Plus Jakarta Sans"; font-weight: 600; src: url("PlusJakartaSans_600SemiBold.ttf"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 500; src: url("PlusJakartaSans-500.woff2"); }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 600; src: url("PlusJakartaSans-600.woff2"); }
 
 body {
   margin: 0;

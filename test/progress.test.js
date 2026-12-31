@@ -6,7 +6,7 @@ const path = require("path");
 const { spawn } = require("child_process");
 const { fromText, fromFiles, Pace, wanted } = require("../out/progress");
 const { findJob, stepFrom } = require("../out/transcript");
-const { age } = require("../out/probe");
+const { age } = require("../out/system");
 const { span } = require("../out/words");
 
 const tmp = () => fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "claude-progress-"));
@@ -81,7 +81,7 @@ test("reads times", () => {
   assert.equal(span(65 * 60_000), "1 h 5 min");
 });
 
-test("follows a real background job from start to finish", { timeout: 30_000 }, async () => {
+test("follows a real background job from start to finish", { timeout: 30_000, skip: process.platform === "win32" && "not on Windows" }, async () => {
   const home = tmp();
   const id = "11111111-2222-3333-4444-555555555555";
   const tasks = path.join(home, id, "tasks");
@@ -114,5 +114,37 @@ test("follows a real background job from start to finish", { timeout: 30_000 }, 
     process.kill(-chat.pid);
     await wait(50);
     fs.rmSync(home, { recursive: true });
+  }
+});
+
+test("follows a job on a system that does not show its programs", { timeout: 20_000 }, async () => {
+  const home = tmp();
+  const was = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = home;
+  const system = require("../out/system");
+  const seen = system.processes;
+  system.processes = async () => undefined;
+  try {
+    for (const d of ["sessions", "projects/p", "tasks"]) fs.mkdirSync(path.join(home, d), { recursive: true });
+    const out = path.join(home, "tasks", "bwin.output");
+    const at = new Date().toISOString();
+    fs.writeFileSync(path.join(home, "projects/p/s1.jsonl"), [
+      { type: "assistant", timestamp: at, message: { content: [{ type: "tool_use", id: "toolu_7", name: "Bash", input: { command: "x", description: "Make the clips" } }] } },
+      { type: "user", timestamp: at, message: { content: [{ type: "tool_result", tool_use_id: "toolu_7", content: `Command running in background with ID: bwin. Output is being written to: ${out}. You will be told` }] }, toolUseResult: { backgroundTaskId: "bwin" } },
+    ].map((l) => JSON.stringify(l)).join("\n") + "\n");
+    fs.writeFileSync(path.join(home, "sessions", "1.json"), JSON.stringify({ pid: process.pid, sessionId: "s1", name: "Clips", cwd: home, status: "idle", entrypoint: "claude-vscode", startedAt: Date.now() - 1000 }));
+    fs.writeFileSync(out, "clip 1/6\nclip 2/6\n");
+    const probe = new (require("../out/probe").Probe)(() => [home]);
+    const [during] = (await probe.look()).sessions;
+    assert.deepEqual([during.own, during.jobs[0].title, during.jobs[0].progress.done], [true, "Make the clips", 2]);
+    fs.appendFileSync(out, "\n[exited with code 0]\n");
+    assert.equal((await probe.look()).sessions[0].jobs[0].ended.result, "done");
+    fs.rmSync(path.join(home, "sessions", "1.json"));
+    assert.deepEqual((await probe.look()).sessions, []);
+  } finally {
+    system.processes = seen;
+    if (was === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = was;
+    fs.rmSync(home, { recursive: true, force: true });
   }
 });

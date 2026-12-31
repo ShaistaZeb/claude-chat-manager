@@ -1,8 +1,8 @@
-import { execFile } from "child_process";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { chats } from "./probe";
+import { alive } from "./system";
 
 export type Call = "needsYou" | "done";
 
@@ -32,49 +32,91 @@ export class Changes {
   }
 }
 
-/** Every VS Code window runs its own copy, so the first to claim a call is the one that sounds. */
-export function claim(key: string, dir = os.tmpdir()): boolean {
-  const mine = /^kettle-call-/;
-  try {
-    for (const n of fs.readdirSync(dir)) {
-      if (!mine.test(n)) continue;
-      const f = path.join(dir, n);
-      if (Date.now() - fs.statSync(f).mtimeMs > 3_600_000) fs.unlinkSync(f);
+const HOUR = 3_600_000;
+
+/**
+ * Every editor window runs its own copy of Kettle. They agree through small files here: which window
+ * is in front, and which one makes the sound for a call.
+ */
+export class Desk {
+  // Other people on a shared computer have their own folder.
+  constructor(private dir = path.join(os.tmpdir(), `kettle-${process.getuid?.() ?? os.userInfo().username}`)) {
+    try {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    } catch {
+      // without it, each window decides for itself
     }
-  } catch {
-    // another window tidied it first
   }
-  try {
-    fs.writeFileSync(path.join(dir, `kettle-call-${key.replace(/[^\w-]/g, "_")}`), "", { flag: "wx" });
-    return true;
-  } catch {
-    return false;
+
+  private mine = () => path.join(this.dir, `front-${process.pid}`);
+
+  front(yes: boolean) {
+    try {
+      if (yes) fs.writeFileSync(this.mine(), "");
+      else fs.rmSync(this.mine(), { force: true });
+    } catch {
+      // same as above
+    }
+  }
+
+  /** True while any of the windows is the one being used. */
+  watched(): boolean {
+    return this.names().some((n) => {
+      const pid = n.match(/^front-(\d+)$/)?.[1];
+      if (!pid) return false;
+      if (alive(+pid)) return true;
+      fs.rmSync(path.join(this.dir, n), { force: true }); // that window crashed
+      return false;
+    });
+  }
+
+  claim(key: string): boolean {
+    for (const n of this.names()) {
+      if (!n.startsWith("call-")) continue;
+      const f = path.join(this.dir, n);
+      try {
+        if (Date.now() - fs.statSync(f).mtimeMs > HOUR) fs.unlinkSync(f);
+      } catch {
+        // another window tidied it first
+      }
+    }
+    try {
+      fs.writeFileSync(path.join(this.dir, `call-${key.replace(/[^\w-]/g, "_")}`), "", { flag: "wx" });
+      return true;
+    } catch (e) {
+      return (e as NodeJS.ErrnoException).code !== "EEXIST";
+    }
+  }
+
+  private names(): string[] {
+    try {
+      return fs.readdirSync(this.dir);
+    } catch {
+      return [];
+    }
   }
 }
 
-const out = (cmd: string, args: string[]) =>
-  new Promise<string>((ok) => execFile(cmd, args, { timeout: 5_000 }, (_e, o) => ok(o ?? "")));
-
-/** True when another app is in front. Elsewhere than macOS, this window's own focus has to do. */
-export async function away(windowFocused: boolean): Promise<boolean> {
-  if (process.platform !== "darwin") return !windowFocused;
-  const front = (await out("/usr/bin/lsappinfo", ["front"])).trim();
-  const id = (await out("/usr/bin/lsappinfo", ["info", "-only", "bundleID", front])).match(/="([^"]+)"/)?.[1];
-  return id ? id !== (process.env.__CFBundleIdentifier ?? "com.microsoft.VSCode") : !windowFocused;
+export interface Ring {
+  call: Call;
+  name: string;
+  key: string;
 }
 
-export function play(file: string, volume: number): Promise<string> {
-  if (process.platform === "darwin") return out("/usr/bin/afplay", ["-v", String(volume), file]);
-  return out("paplay", [`--volume=${Math.round(volume * 65536)}`, file]);
-}
-
-export function watch(onCall: (c: { id: string; call: Call; key: string }) => void): () => void {
+/** Looks at the chats every second. `onChange` hears of any change, `onCall` of those worth a sound. */
+export function watch(onChange: () => void, onCall: (r: Ring) => void): () => void {
   const changes = new Changes();
+  let was: string | undefined;
   const timer = setInterval(() => {
     const now = chats();
-    for (const c of changes.look(now.map((s) => ({ id: s.sessionId, status: s.status ?? "idle" })))) {
-      const at = now.find((s) => s.sessionId === c.id)?.statusUpdatedAt ?? "";
-      onCall({ ...c, key: `${c.id}-${c.call}-${at}` });
+    const is = now.map((s) => `${s.sessionId} ${s.status}`).join();
+    if (was !== undefined && is !== was) onChange();
+    was = is;
+    // Chats run by a script answer nobody, so they never call.
+    const people = now.filter((s) => !/^sdk/.test(s.entrypoint ?? ""));
+    for (const c of changes.look(people.map((s) => ({ id: s.sessionId, status: s.status ?? "idle" })))) {
+      const s = people.find((x) => x.sessionId === c.id)!;
+      onCall({ call: c.call, name: s.name || path.basename(s.cwd ?? "") || "Claude", key: `${c.id}-${c.call}-${s.statusUpdatedAt ?? ""}` });
     }
   }, 1_000);
   return () => clearInterval(timer);

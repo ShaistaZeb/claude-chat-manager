@@ -1,7 +1,8 @@
 import * as fs from "fs";
 import * as path from "path";
-import { exitCode, Job, Proc, Session, Snapshot } from "./probe";
+import { exitCode, Job, Session, Snapshot } from "./probe";
 import { fromText } from "./progress";
+import { alive, Proc, samePath } from "./system";
 import { tail } from "./transcript";
 import { amount, left } from "./words";
 
@@ -45,15 +46,16 @@ export class Notes {
 
   write(snap: Snapshot) {
     for (const s of snap.sessions) {
+      // Ended while its chat stayed open: nothing was cut off.
+      for (const j of s.jobs) if (j.ended && this.written.delete(j.id)) fs.rmSync(this.file(j.id), { force: true });
       for (const j of unfinished(s)) {
         const at = j.progress && amount(j.progress);
-        const stamp = `${at}`;
-        if (this.written.get(j.id) === stamp) continue;
+        if (this.written.get(j.id) === `${at}`) continue;
         const note: Note = { id: j.id, title: j.title, at, pid: j.pid, started: j.started, output: j.output, chat: s.id, chatName: s.name, chatPid: s.pid, cwd: s.cwd, seen: snap.now };
         try {
           fs.mkdirSync(this.dir, { recursive: true });
           fs.writeFileSync(this.file(j.id), JSON.stringify(note));
-          this.written.set(j.id, stamp);
+          this.written.set(j.id, `${at}`);
         } catch (e) {
           console.error("Kettle could not note a job", e);
         }
@@ -65,7 +67,7 @@ export class Notes {
    * Jobs that ended because their chat was closed under them. A job that finished, or that was stopped
    * while its chat stayed open, is simply forgotten. Only notes for these folders are taken, once.
    */
-  async cutOff(procs: Map<number, Proc>, folders: string[], now: number): Promise<Note[]> {
+  async cutOff(look: () => Promise<Map<number, Proc> | undefined>, folders: string[], now: number): Promise<Note[]> {
     let names: string[] = [];
     try {
       names = fs.readdirSync(this.dir).filter((n) => n.endsWith(".json"));
@@ -73,6 +75,8 @@ export class Notes {
       return [];
     }
     const cut: Note[] = [];
+    if (!names.length) return cut;
+    const procs = await look();
     for (const n of names) {
       const file = path.join(this.dir, n);
       let note: Note;
@@ -81,13 +85,16 @@ export class Notes {
       } catch {
         continue;
       }
-      // ps counts whole seconds, and pids are used again, so the start has to match too.
-      const same = procs.get(note.pid);
-      if (same && Math.abs(same.started - note.started) < 5_000) continue;
-      const chat = procs.get(note.chatPid);
-      const stopped = chat && /claude/i.test(chat.command) && chat.started < note.started + 5_000;
+      let stopped = false;
+      if (procs) {
+        // ps counts whole seconds, and numbers are used again, so the start has to match too.
+        const same = procs.get(note.pid);
+        if (same && Math.abs(same.started - note.started) < 5_000) continue;
+        const chat = procs.get(note.chatPid);
+        stopped = Boolean(chat && /claude/i.test(chat.command) && chat.started < note.started + 5_000);
+      } else if (alive(note.chatPid)) continue;
       const over = stopped || now - note.seen > FORGET || (await exitCode(note.output)) !== undefined;
-      if (!over && !folders.includes(note.cwd)) continue;
+      if (!over && !folders.some((f) => samePath(f, note.cwd))) continue;
       try {
         fs.unlinkSync(file);
       } catch {
@@ -113,7 +120,7 @@ export function offer(notes: Note[]): string {
 
 export function carryOn(notes: Note[]): string {
   return [
-    `VS Code restarted and cut off ${notes.length === 1 ? "this background job" : "these background jobs"}:`,
+    `${notes.length === 1 ? "This background job was" : "These background jobs were"} cut off when the chat was closed:`,
     ...notes.map((n) => `- ${n.title}${n.at ? ` (was at ${n.at})` : ""}`),
     `Please carry on from where ${notes.length === 1 ? "it" : "each one"} stopped. Check what is already finished first, and do not redo it.`,
   ].join("\n");

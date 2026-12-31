@@ -1,7 +1,11 @@
+.github/**
 src/**
 test/**
 tools/**
+out/**
 **/*.map
 tsconfig.json
 .gitignore
 *.vsix
+node_modules/**
+CONTRIBUTING.md

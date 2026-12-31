@@ -8,13 +8,16 @@ export async function tail(file: string, bytes: number): Promise<string> {
   const h = await fs.promises.open(file, "r");
   try {
     const { size } = await h.stat();
-    const n = Math.min(size, bytes);
-    const buf = Buffer.alloc(n);
-    const { bytesRead } = await h.read(buf, 0, n, size - n);
-    return buf.toString("utf8", 0, bytesRead);
+    return (await part(h, Math.max(0, size - bytes), size)).toString("utf8");
   } finally {
     await h.close();
   }
+}
+
+async function part(h: fs.promises.FileHandle, from: number, to: number): Promise<Buffer> {
+  const buf = Buffer.alloc(to - from);
+  const { bytesRead } = await h.read(buf, 0, buf.length, from);
+  return buf.subarray(0, bytesRead);
 }
 
 export interface JobInfo {
@@ -67,6 +70,67 @@ function lineWith(buf: Buffer, needle: string): any {
     }
   }
   return undefined;
+}
+
+const MARKS = ['"backgroundTaskId":"', "<task-id>", '"task_id":"'];
+
+/** The lines holding any of these, in order, found without turning the rest of the log into text. */
+function* linesWith(buf: Buffer, marks: string[]) {
+  const next = marks.map((m) => buf.indexOf(m));
+  for (;;) {
+    const at = Math.min(...next.map((n) => (n < 0 ? Infinity : n)));
+    if (at === Infinity) return;
+    const end = buf.indexOf(10, at);
+    yield buf.toString("utf8", buf.lastIndexOf(10, at) + 1, end);
+    next.forEach((n, i) => n >= 0 && n < end && (next[i] = buf.indexOf(marks[i], end)));
+  }
+}
+
+/**
+ * Background jobs as the chat's own log tells them, for systems that do not say which programs hold
+ * which files. After the first look it reads only what is new.
+ */
+export class Ledger {
+  private chats = new Map<string, { read: number; jobs: Map<string, { id: string; output: string; started: number }> }>();
+
+  async running(file: string, since: number) {
+    let c = this.chats.get(file);
+    const h = await fs.promises.open(file, "r");
+    try {
+      const { size } = await h.stat();
+      if (!c || size < c.read) this.chats.set(file, (c = { read: 0, jobs: new Map() }));
+      let carry = Buffer.alloc(0);
+      for (let at = c.read; at < size; ) {
+        const buf = Buffer.concat([carry, await part(h, at, Math.min(size, at + CHUNK))]);
+        if (buf.length === carry.length) break;
+        at += buf.length - carry.length;
+        const whole = buf.lastIndexOf(10) + 1;
+        c.read += whole;
+        carry = buf.subarray(whole);
+        for (const line of linesWith(buf.subarray(0, whole), MARKS)) this.line(c.jobs, line);
+      }
+    } finally {
+      await h.close();
+    }
+    // A chat that was opened again has new programs, so jobs from before that are gone.
+    return [...c.jobs.values()].filter((j) => j.started >= since);
+  }
+
+  private line(jobs: Map<string, { id: string; output: string; started: number }>, line: string) {
+    let d: any;
+    try {
+      d = JSON.parse(line);
+    } catch {
+      return;
+    }
+    const id = d.toolUseResult?.backgroundTaskId;
+    if (d.type === "user" && id) {
+      const output = JSON.stringify(d.message?.content ?? "").match(/written to: (.+?\.output)/)?.[1];
+      if (output) jobs.set(id, { id, output: output.replace(/\\{2,}/g, "\\"), started: Date.parse(d.timestamp) });
+    }
+    if (d.type === "queue-operation") for (const m of String(d.content).matchAll(/<task-id>([^<]+)<\/task-id>/g)) jobs.delete(m[1]);
+    if (d.type === "assistant" && Array.isArray(d.message?.content)) for (const b of d.message.content) if (b.name === "TaskStop") jobs.delete(b.input?.task_id);
+  }
 }
 
 export interface Step {

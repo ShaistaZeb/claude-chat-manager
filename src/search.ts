@@ -1,9 +1,12 @@
 import * as fs from "fs";
+import * as os from "os";
 import * as path from "path";
 
 export interface Said {
   you: boolean;
   text: string;
+  /** The same in small letters, so a search does not have to make it each time. */
+  low: string;
 }
 export interface Chat {
   id: string;
@@ -33,12 +36,22 @@ interface Read extends Chat {
 const CHUNK = 8 << 20;
 const TAGS = /<(system-reminder|ide_\w+|task-notification|command-[\w-]+|local-command[\w-]*|pasted_content)\b[^>]*>[\s\S]*?<\/\1>/g;
 
-/** Chats run by scripts, or in temp and hidden folders, are Claude's own errands, not the person's. */
-const errand = (c: Read) => c.script || !c.cwd || /^\/(private\/)?(tmp|var)\/|\/\./.test(c.cwd);
+const slash = (p: string) => p.replace(/\\/g, "/");
+const temp = [slash(os.tmpdir()), "/tmp", "/private/tmp", "/var/folders", "/private/var/folders"];
+/**
+ * Chats run by scripts, in temp folders or deep inside a hidden one are errands, not the person's.
+ * "~/.dotfiles", "~/.config/nvim" and Claude's own worktrees are places people do work in.
+ */
+const errand = (c: Read) =>
+  c.script || !c.cwd || temp.some((t) => slash(c.cwd).startsWith(t + "/")) || /\/\.(?!claude\/worktrees\/)[^/]+\/[^/]+\//.test(slash(c.cwd));
 
 export class Library {
   private chats = new Map<string, Read>();
+  private words?: Set<string>;
   constructor(private root: string) {}
+
+  /** Every longer word that was said, for finding what a mistyped one was meant to be. */
+  vocabulary = () => (this.words ??= vocabulary(this.all()));
 
   async refresh(): Promise<number> {
     const files = new Set<string>();
@@ -47,7 +60,7 @@ export class Library {
         if (n.endsWith(".jsonl")) files.add(path.join(this.root, dir, n));
       }
     }
-    for (const f of this.chats.keys()) if (!files.has(f)) this.chats.delete(f);
+    for (const f of this.chats.keys()) if (!files.has(f) && this.chats.delete(f)) this.words = undefined;
     for (const f of files) await this.read(f).catch(() => undefined);
     return this.all().length;
   }
@@ -64,6 +77,7 @@ export class Library {
       this.chats.set(file, c);
     }
     if (size === c.offset) return;
+    this.words = undefined;
     const h = await fs.promises.open(file, "r");
     try {
       let carry: Buffer[] = [];
@@ -117,7 +131,7 @@ function line(c: Read, raw: Buffer) {
   const text = parts.join("\n").replace(TAGS, " ").trim();
   if (!text || text.startsWith("[Request interrupted")) return;
   const you = d.type === "user";
-  c.said.push({ you, text });
+  c.said.push({ you, text, low: text.toLowerCase() });
   if (!c.title && you) c.title = text.split("\n")[0].slice(0, 80);
 }
 
@@ -133,15 +147,19 @@ export function near(a: string, b: string): boolean {
   return (x.length <= 1 && y.length <= 1) || (x.length === 2 && y.length === 2 && x[0] === y[1] && x[1] === y[0]);
 }
 
-export function search(chats: Chat[], query: string, max = 50): Hit[] {
+function vocabulary(chats: Chat[]): Set<string> {
+  const all = new Set<string>();
+  for (const c of chats) for (const s of c.said) for (const w of s.low.match(/[\p{L}\d]{4,}/gu) ?? []) all.add(w);
+  return all;
+}
+
+export function search(chats: Chat[], query: string, known = () => vocabulary(chats), max = 50): Hit[] {
   const words = [...new Set(query.toLowerCase().split(/\s+/).filter(Boolean))];
   const hit = (c: Chat, s: Said, text: string): Hit => ({ id: c.id, file: c.file, title: c.title, cwd: c.cwd, last: c.last, you: s.you, text });
   if (!words.length) return chats.slice(0, max).map((c) => hit(c, c.said[c.said.length - 1], snippet(c.said[c.said.length - 1].text, 0)));
 
   // Allow one slip in longer words, in the search or in what was typed back then.
-  const vocabulary = new Set<string>();
-  if (words.some((w) => w.length >= 5)) for (const c of chats) for (const s of c.said) for (const w of s.text.toLowerCase().match(/[\p{L}\d]{4,}/gu) ?? []) vocabulary.add(w);
-  const forms = words.map((w) => [w, ...(w.length >= 5 ? [...vocabulary].filter((v) => !v.includes(w) && near(v, w)) : [])]);
+  const forms = words.map((w) => [w, ...(w.length >= 5 ? [...known()].filter((v) => !v.includes(w) && near(v, w)) : [])]);
   const phrase = words.join(" ");
 
   const found: { score: number; hit: Hit }[] = [];
@@ -157,7 +175,7 @@ export function search(chats: Chat[], query: string, max = 50): Hit[] {
     }
     let best: { score: number; said: Said; at: number } | undefined;
     for (const s of c.said) {
-      const text = s.text.toLowerCase();
+      const text = s.low;
       let score = 0;
       let at = -1;
       for (const f of forms) {

@@ -1,6 +1,6 @@
 """Makes the two sounds: a soft rising pair when Claude needs you, one low note when it is done."""
 import math, os, struct, wave
-RATE = 44100
+RATE = 22050
 def note(freq, at, length, total):
     out = [0.0] * int(RATE * total)
     for i in range(int(RATE * length)):

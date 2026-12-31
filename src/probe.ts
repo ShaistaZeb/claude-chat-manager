@@ -1,9 +1,8 @@
-import { execFile } from "child_process";
 import * as fs from "fs";
-import * as os from "os";
 import * as path from "path";
 import { fromFiles, fromText, Pace, Progress } from "./progress";
-import { currentStep, findJob, JobInfo, Step, tail } from "./transcript";
+import { alive, claudeHome, Open, openFiles, Proc, processes, samePath } from "./system";
+import { currentStep, findJob, JobInfo, Ledger, Step, tail } from "./transcript";
 
 export interface Job {
   id: string;
@@ -43,72 +42,8 @@ export interface Snapshot {
   sessions: Session[];
 }
 
-export interface Proc {
-  pid: number;
-  ppid: number;
-  started: number;
-  command: string;
-}
-interface Open {
-  logs: Set<string>;
-  port?: number;
-}
-
-export const HOME = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");
-const TASK = /\/tasks\/([\w-]+)\.output$/;
+const TASK = /[\\/]tasks[\\/]([\w-]+)\.output$/;
 const KEEP_ENDED = 10 * 60_000;
-
-function run(cmd: string, args: string[]): Promise<string> {
-  // lsof exits 1 when any process has gone away, and its output is still good.
-  return new Promise((ok) =>
-    execFile(cmd, args, { maxBuffer: 64 << 20, timeout: 10_000, env: { ...process.env, LC_ALL: "C" } }, (_e, out) => ok(out ?? "")),
-  );
-}
-
-export function age(etime: string): number {
-  const m = etime.match(/^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$/);
-  return m ? (((+(m[1] ?? 0) * 24 + +(m[2] ?? 0)) * 60 + +m[3]) * 60 + +m[4]) * 1000 : 0;
-}
-
-export async function processes(now: number): Promise<Map<number, Proc>> {
-  const all = new Map<number, Proc>();
-  for (const line of (await run("ps", ["-axww", "-o", "pid=,ppid=,etime=,command="])).split("\n")) {
-    const m = line.match(/^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/);
-    if (m) all.set(+m[1], { pid: +m[1], ppid: +m[2], started: now - age(m[3]), command: m[4] });
-  }
-  return all;
-}
-
-async function openFiles(pids: number[]): Promise<Map<number, Open>> {
-  const found = new Map<number, Open>();
-  if (!pids.length) return found;
-  const out = await run("lsof", ["-nP", "-w", "-FpfatnT", "-p", pids.join(",")]);
-  let pid = 0;
-  let f = { fd: "", access: "", type: "", name: "", listen: false };
-  const flush = () => {
-    const o = found.get(pid);
-    if (!o || !f.fd) return;
-    if (f.listen) o.port ??= +(f.name.match(/:(\d+)$/)?.[1] ?? 0) || undefined;
-    const output = f.fd === "1" || f.fd === "2" || (/\.(log|txt|out|output)$/.test(f.name) && !/\/\d{6}\.log$/.test(f.name)); // 000003.log is a browser's own
-    if (f.type === "REG" && /[wu]/.test(f.access) && output) o.logs.add(f.name);
-  };
-  for (const line of out.split("\n")) {
-    const v = line.slice(1);
-    if (line[0] === "p") {
-      flush();
-      f = { fd: "", access: "", type: "", name: "", listen: false };
-      found.set((pid = +v), { logs: new Set() });
-    } else if (line[0] === "f") {
-      flush();
-      f = { fd: v, access: "", type: "", name: "", listen: false };
-    } else if (line[0] === "a") f.access = v;
-    else if (line[0] === "t") f.type = v;
-    else if (line[0] === "n") f.name = v;
-    else if (line === "TST=LISTEN") f.listen = true;
-  }
-  flush();
-  return found;
-}
 
 export interface Chat {
   pid: number;
@@ -119,11 +54,12 @@ export interface Chat {
   waitingFor?: string;
   statusUpdatedAt?: number;
   startedAt?: number;
+  entrypoint?: string;
 }
 
 /** The open chats, from the small status files Claude Code keeps. */
 export function chats(): Chat[] {
-  const dir = path.join(HOME, "sessions");
+  const dir = path.join(claudeHome(), "sessions");
   let names: string[] = [];
   try {
     names = fs.readdirSync(dir);
@@ -133,8 +69,7 @@ export function chats(): Chat[] {
   return names.filter((n) => n.endsWith(".json")).flatMap((n) => {
     try {
       const s = JSON.parse(fs.readFileSync(path.join(dir, n), "utf8"));
-      process.kill(s.pid, 0);
-      return s.sessionId ? [s] : [];
+      return typeof s.sessionId === "string" && alive(s.pid) ? [s] : [];
     } catch {
       return [];
     }
@@ -165,58 +100,89 @@ export class Probe {
   private ended = new Map<string, { session: string; job: Job }>();
   private steps = new Map<string, { stamp: string; step?: Step }>();
   private transcripts = new Map<string, string>();
+  private finished = new Set<string>();
+  private ledger = new Ledger();
+
+  /** `here` names this window's folders, for systems that do not say which window a chat runs in. */
+  constructor(private here: () => string[] = () => []) {}
 
   async look(): Promise<Snapshot> {
     const now = Date.now();
+    const chatting = chats();
+    if (!chatting.length) {
+      for (const m of [this.running, this.ended, this.steps, this.transcripts, this.info]) m.clear();
+      return { now, sessions: [] };
+    }
     const procs = await processes(now);
     const kids = new Map<number, number[]>();
-    for (const p of procs.values()) kids.set(p.ppid, [...(kids.get(p.ppid) ?? []), p.pid]);
-    const below = (pid: number): number[] => (kids.get(pid) ?? []).flatMap((k) => [k, ...below(k)]);
+    for (const p of procs?.values() ?? []) {
+      const k = kids.get(p.ppid);
+      if (k) k.push(p.pid);
+      else kids.set(p.ppid, [p.pid]);
+    }
+    const below = (pid: number): number[] => (kids.get(pid) ?? []).flatMap((k) => (k === pid ? [] : [k, ...below(k)]));
 
-    const live = chats().filter((s) => /claude/i.test(procs.get(s.pid)?.command ?? ""));
+    // Numbers are used again, so the program has to be Claude too.
+    const live = procs ? chatting.filter((s) => /claude/i.test(procs.get(s.pid)?.command ?? "")) : chatting;
     const trees = new Map(live.map((s) => [s.pid, below(s.pid)]));
     const open = await openFiles([...new Set([...trees.values()].flat())]);
 
-    const inside = (pid: number): boolean => pid === process.pid || (pid > 1 && procs.has(pid) && inside(procs.get(pid)!.ppid));
     const stillRunning = new Set<string>();
     const watched = new Set<string>();
     const sessions: Session[] = [];
     for (const s of live) {
-      const file = this.transcript(s.sessionId);
-      const session: Session = { id: s.sessionId, pid: s.pid, cwd: s.cwd ?? "", own: inside(s.pid), name: s.name || path.basename(s.cwd ?? "") || "Claude", busy: s.status === "busy" || s.status === "waiting", waiting: s.status === "waiting" ? s.waitingFor || "answer" : undefined, jobs: [], helpers: [] };
+      const file = this.transcript(s);
+      const session: Session = {
+        id: s.sessionId, pid: s.pid, cwd: s.cwd ?? "", own: this.own(s, procs),
+        name: s.name || path.basename(s.cwd ?? "") || "Claude",
+        busy: s.status === "busy" || s.status === "waiting",
+        waiting: s.status === "waiting" ? s.waitingFor || "answer" : undefined,
+        jobs: [], helpers: [],
+      };
       if (file && session.busy) session.step = await this.step(file);
 
-      const byTask = new Map<string, number[]>();
-      const outputs = new Map<string, string>();
-      for (const pid of trees.get(s.pid) ?? []) {
-        for (const log of open.get(pid)?.logs ?? []) {
-          const id = log.includes(s.sessionId) && log.match(TASK)?.[1];
-          if (!id) continue;
-          outputs.set(id, log);
-          byTask.set(id, [...(byTask.get(id) ?? []), pid]);
-        }
-      }
-      for (const [id, holders] of byTask) {
-        const output = outputs.get(id)!;
-        const pids = [...new Set(holders.flatMap((p) => [p, ...below(p)]))].filter((p) => procs.has(p));
-        const root = procs.get(pids.reduce((a, b) => (procs.get(b)!.started < procs.get(a)!.started ? b : a)))!;
-        const found = await this.measure(id, output, pids, procs, open, now);
-        watched.add(id);
-        const info = file ? await this.jobInfo(file, id, output) : undefined;
-        if (!info) {
-          // A command Claude is waiting for, not a background job: it belongs to the current step.
-          if (found.progress) session.stepProgress = found.progress;
-          continue;
-        }
-        const port = serves(root.pid, (p) => kids.get(p) ?? [], (p) => open.get(p)?.port);
-        const job: Job = {
-          id, title: tidy(info.title), started: root.started, pid: root.pid, output, log: found.log, progress: found.progress,
-          partOfMore: found.counter !== undefined && found.counter !== root.pid,
-          port: found.progress ? undefined : port,
-        };
+      const add = (job: Job) => {
         session.jobs.push(job);
-        stillRunning.add(id);
-        this.running.set(id, { session: s.sessionId, job });
+        stillRunning.add(job.id);
+        this.running.set(job.id, { session: s.sessionId, job });
+      };
+      if (procs) {
+        const tasks = new Map<string, { output: string; holders: number[] }>();
+        for (const pid of trees.get(s.pid) ?? []) {
+          for (const log of open.get(pid)?.logs ?? []) {
+            const id = log.includes(s.sessionId) && log.match(TASK)?.[1];
+            if (!id) continue;
+            const t = tasks.get(id);
+            if (t) t.holders.push(pid);
+            else tasks.set(id, { output: log, holders: [pid] });
+          }
+        }
+        for (const [id, { output, holders }] of tasks) {
+          const pids = [...new Set(holders.flatMap((p) => [p, ...below(p)]))].filter((p) => procs.has(p));
+          const root = procs.get(pids.reduce((a, b) => (procs.get(b)!.started < procs.get(a)!.started ? b : a)))!;
+          const found = await this.measure(id, output, pids, procs, open, now);
+          watched.add(id);
+          const info = file ? await this.jobInfo(file, id, root.started) : undefined;
+          if (!info) {
+            // A command Claude is waiting for, not a background job: it belongs to the current step.
+            if (found.progress) session.stepProgress = found.progress;
+            continue;
+          }
+          add({
+            id, title: tidy(info.title), started: root.started, pid: root.pid, output, log: found.log, progress: found.progress,
+            partOfMore: found.counter !== undefined && found.counter !== root.pid,
+            port: found.progress ? undefined : serves(root.pid, (p) => kids.get(p) ?? [], (p) => open.get(p)?.port),
+          });
+        }
+      } else if (file) {
+        for (const { id, output, started } of await this.ledger.running(file, s.startedAt ?? 0).catch(() => [])) {
+          if ((await exitCode(output)) !== undefined) continue;
+          const found = await this.measure(id, output, [], new Map(), open, now);
+          watched.add(id);
+          const info = await this.jobInfo(file, id, started);
+          const port = found.progress ? undefined : saysPort(await tail(output, 16 << 10).catch(() => ""));
+          add({ id, title: tidy(info?.title ?? "Background job"), started, pid: 0, output, log: found.log, progress: found.progress, port });
+        }
       }
       if (file) session.helpers = await this.helpers(file, s.startedAt ?? 0, now);
       sessions.push(session);
@@ -230,19 +196,27 @@ export class Probe {
       this.ended.set(id, was);
     }
     for (const [id, was] of this.ended) {
-      if (now - was.job.ended!.at > KEEP_ENDED) this.ended.delete(id);
-      else sessions.find((s) => s.id === was.session)?.jobs.push(was.job);
+      const session = sessions.find((s) => s.id === was.session);
+      if (!session || now - was.job.ended!.at > KEEP_ENDED) this.ended.delete(id);
+      else session.jobs.push(was.job);
     }
     this.pace.keep(watched);
     return { now, sessions };
   }
 
-  private transcript(id: string): string | undefined {
+  private own(s: Chat, procs?: Map<number, Proc>): boolean {
+    if (!procs) return s.entrypoint === "claude-vscode" && this.here().some((f) => samePath(f, s.cwd ?? ""));
+    for (let p = procs.get(s.pid), left = 50; p && p.pid > 1 && left; p = procs.get(p.ppid), left--) if (p.pid === process.pid) return true;
+    return false;
+  }
+
+  private transcript({ sessionId: id, cwd }: Chat): string | undefined {
     const known = this.transcripts.get(id);
     if (known) return known;
-    const root = path.join(HOME, "projects");
+    const root = path.join(claudeHome(), "projects");
     try {
-      for (const dir of fs.readdirSync(root)) {
+      const likely = (cwd ?? "").replace(/[^A-Za-z0-9]/g, "-");
+      for (const dir of [likely, ...fs.readdirSync(root)]) {
         const file = path.join(root, dir, id + ".jsonl");
         if (fs.existsSync(file)) {
           this.transcripts.set(id, file);
@@ -269,12 +243,12 @@ export class Probe {
     }
   }
 
-  private async jobInfo(file: string, id: string, output: string): Promise<JobInfo | undefined> {
+  private async jobInfo(file: string, id: string, started: number): Promise<JobInfo | undefined> {
     const known = this.info.get(id);
     if (known) return known;
     try {
       // After one full look, only new lines can still name it.
-      const born = this.looked.has(id) ? Date.now() : (await fs.promises.stat(output)).birthtimeMs;
+      const born = this.looked.has(id) ? Date.now() : started;
       this.looked.add(id);
       const found = await findJob(file, id, born);
       if (found) this.info.set(id, found);
@@ -323,10 +297,14 @@ export class Probe {
     const out: Helper[] = [];
     for (const n of names) {
       const id = n.match(/^agent-(.+)\.meta\.json$/)?.[1];
-      if (!id) continue;
+      const note = path.join(dir, n);
+      if (!id || this.finished.has(note)) continue;
       try {
-        const meta = JSON.parse(fs.readFileSync(path.join(dir, n), "utf8"));
-        if (meta.finished) continue;
+        const meta = JSON.parse(fs.readFileSync(note, "utf8"));
+        if (meta.finished) {
+          this.finished.add(note);
+          continue;
+        }
         const log = path.join(dir, `agent-${id}.jsonl`);
         const at = fs.statSync(log).mtimeMs;
         // Helpers cut off with their chat never get marked finished, so quiet ones are left out.
@@ -339,6 +317,10 @@ export class Probe {
     return out;
   }
 }
+
+/** The address a server prints when it starts. */
+export const saysPort = (text: string): number | undefined =>
+  +(text.match(/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\d{2,5})\b/)?.[1] ?? 0) || undefined;
 
 /** Real folders named in a command line or a log. */
 export function folders(text: string): Set<string> {
@@ -363,5 +345,5 @@ export function folders(text: string): Set<string> {
 }
 
 function tidy(title: string): string {
-  return title.replace(/\s+in the background$/i, "").split("\n")[0].slice(0, 140);
+  return String(title).replace(/\s+in the background$/i, "").split("\n")[0].slice(0, 140);
 }

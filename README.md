@@ -1,40 +1,55 @@
 # Kettle
 
-Keeps an eye on your Claude Code chats while you do something else, and calls you when they need you.
+Put Claude Code to work, go and do something else, and let Kettle tell you when it is ready.
 
-- **Bottom bar:** a loader. It fills when the work can be counted (`61%, ~51 min left`), slides when it cannot, and says "Claude needs you" when a chat is waiting. Click it for the panel.
-- **Panel:** every open chat, its current step, and background jobs that keep running after Claude has replied.
-- **Sounds:** two rising notes when Claude needs an answer or a yes, one low note when it finishes. Quiet while VS Code is in front. Settings: `kettle.sound`, `kettle.volume`.
-- **Restart warning:** if you reload, close or quit from inside VS Code while Claude is working, Kettle says what would stop and asks first. If something was cut off anyway, it offers to ask Claude to carry on; the message is written into the chat, and you press send.
-- **Find a chat:** search everything you or Claude said, spelling slips included. The chat opens in its own folder's window. If that folder is gone, you can still read the chat.
-- **Clean up:** old Claude temp files, leftover browser profiles, unused pictures and video Claude made, and test browsers whose chat has closed. It shows a list first and asks before anything goes. Takes about 15 seconds to look.
-- **Add skills and plugins:** search the marketplaces already in Claude Code, and add or remove. Plugins bring skills and MCP servers.
+Kettle watches the Claude Code chats on your computer, whether they run in the editor or in a terminal.
 
-## How it knows
+## What it does
 
-Nothing is sent anywhere. It reads:
+**A loader in the bottom bar.** It fills when the work can be counted (`61%, ~51 min left`), slides when it cannot, and says "Claude needs you" when a chat is waiting for you. Click it for the full list: every open chat, what it is doing now, and the background jobs that keep running after Claude has replied.
 
-1. `~/.claude/sessions` for open chats and whether each is busy, waiting or idle.
-2. The processes under each chat, and the log files they hold open.
-3. The job's log, for a moving count such as `12/40`, `12 of 40` or `30%`.
-4. If the log has no count, the numbered files the job is making (`f0001.png`, `f0002.png`).
+**A sound when you are needed.** Two rising notes when Claude has a question or needs a yes, one low note when it finishes. It stays quiet while you are in the editor.
 
-"In this step" means the count covers one command of a longer script, so more may follow.
+**A warning before a restart.** Reloading, closing or quitting from inside the editor stops Claude's work. Kettle says what would stop, and asks first. If something was cut off anyway, it offers to ask Claude to carry on: the message is written for you, and you press send.
 
-File clean-up uses `~/.claude/bin/claude-temp-cleanup`, the same tool as the nightly job. Without it, only stray browsers are offered.
+**Find an old chat.** Search everything you or Claude said, spelling slips included. The chat opens in its own folder's window, or in the terminal if that is where you use Claude Code.
 
-VS Code does not let an extension stop Cmd+Q, the red close button, "Restart Extensions" or "Restart to Update". For those there is no warning, only the offer to carry on afterwards.
+**Clean up leftovers.** Work folders of closed chats, old temp files, browser profiles left by tests, and test browsers nobody closed. You see the list first, and nothing goes until you say yes. Anything that is in use, was changed in the last day, or belongs to an open chat is left alone.
 
-Search covers the chats still on this Mac. Claude Code deletes chats after 30 days unless `cleanupPeriodDays` in `~/.claude/settings.json` says otherwise.
+**Add skills and plugins.** Search the marketplaces you already have in Claude Code, and add or remove with a click.
 
-Made for macOS. Linux should work for progress and sounds but is not tested. It depends on files Claude Code keeps for itself, so a Claude Code update can break it.
+## Getting started
 
-## Work on it
+Install it and open a Claude Code chat. There is nothing to set up. Everything is in the Kettle panel in the side bar, and in the Command Palette under "Kettle".
 
-    npm install
-    npm test
-    npm run look     # print what the panel would show now
-    python3 tools/make-font.py     # redraw the loader (needs fonttools)
-    python3 tools/make-sounds.py
-    npx @vscode/vsce package --allow-missing-repository --skip-license
-    code --profile Me --install-extension kettle-0.3.0.vsix --force
+## Settings
+
+| Setting | What it does |
+| --- | --- |
+| `kettle.sound` | When to make a sound: always, only when Claude needs you, or never |
+| `kettle.volume` | How loud |
+| `kettle.restartWarning` | Ask before a restart that would stop Claude's work |
+| `kettle.keep` | Files and folders that clean-up must never touch |
+
+## Where it works
+
+| | macOS | Linux | Windows |
+| --- | --- | --- | --- |
+| Chats, sounds, search, plugins | Yes | Yes | Yes |
+| Background jobs | Yes | Yes | Yes, but a time left only if the job prints a count |
+| Restart warning | Yes | Yes | Yes |
+| Clean-up | Yes | Yes | Yes, except test browsers left open |
+
+Kettle is made and used on macOS. Linux and Windows are newer, so if something is off there, please report it.
+
+In a remote window (SSH, WSL, containers), install Kettle there too. It then shows a message instead of making a sound.
+
+## Good to know
+
+- **Private.** Kettle reads files Claude Code keeps on your computer. It sends nothing anywhere. Only adding a plugin uses the internet, and Claude Code does that itself.
+- **Some ways out cannot be caught.** Editors do not let an extension stop the system's own Quit, the window's close button, "Restart Extensions" or "Restart to Update". After those you still get the offer to carry on.
+- **How it counts.** From the job's own output, such as `12/40`, `12 of 40` or `30%`, or from numbered files it is making. "In this step" means more may follow.
+- **How far back search goes.** Claude Code deletes chats after 30 days unless `cleanupPeriodDays` in its settings says otherwise.
+- **Updates.** Kettle depends on files Claude Code keeps for itself, so a Claude Code update can break a part of it until Kettle is updated.
+
+Kettle is an independent project. It is not made or endorsed by Anthropic. Claude is a trademark of Anthropic.

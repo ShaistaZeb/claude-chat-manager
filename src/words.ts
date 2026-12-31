@@ -91,6 +91,8 @@ export interface Bar {
   /** How full the loader is, or "moving" when there is work without a count. */
   loader?: number | "moving";
   asks?: boolean;
+  /** No chat is open, so there is nothing to say. */
+  empty?: boolean;
 }
 
 export function statusBar(snap: Snapshot): Bar {
@@ -105,5 +107,5 @@ export function statusBar(snap: Snapshot): Bar {
     return { loader: share(p), text: [`${Math.floor(share(p)! * 100)}%`, left(p, snap.now)].filter(Boolean).join(", "), tip };
   }
   if (steps.length || jobs.length) return { loader: "moving", text: steps.length ? "Claude is working" : jobs.length === 1 ? "1 job running" : `${jobs.length} jobs running`, tip };
-  return { text: "Claude is idle", tip: "Nothing is running" };
+  return { text: "Claude is idle", tip: "Nothing is running", empty: !snap.sessions.length };
 }
