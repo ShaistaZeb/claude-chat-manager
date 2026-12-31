@@ -9,13 +9,21 @@ export function span(ms: number): string {
   return h >= 24 ? `${Math.floor(h / 24)} d ${h % 24} h` : m ? `${h} h ${m} min` : `${h} h`;
 }
 
+export function ago(ms: number): string {
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  if (min < 48 * 60) return min < 120 ? "1 hour ago" : `${Math.floor(min / 60)} hours ago`;
+  return `${Math.floor(min / 1440)} days ago`;
+}
+
 export function amount(p: Progress): string {
   if (p.unit === "percent") return `${Math.round(p.done)}%`;
   if (p.total === undefined) return `${p.done} files made`;
   return `${p.done} of ${p.total}`;
 }
 
-function left(p: Progress | undefined, now: number, part?: boolean): string {
+export function left(p: Progress | undefined, now: number, part?: boolean): string {
   // Silent for much longer than its usual pace: say so instead of promising a time.
   if (p?.lastChange && now - p.lastChange > 5 * 60_000) return `Nothing new for ${span(now - p.lastChange)}`;
   if (p?.msLeft === undefined || p.done === p.total) return "";
@@ -46,8 +54,7 @@ const share = (p?: Progress) => (p?.total ? p.done / p.total : undefined);
 function jobRow(j: Job, now: number): Row {
   if (j.ended) {
     const word = { done: "Finished", failed: "Failed", stopped: "Stopped" }[j.ended.result];
-    const ago = now - j.ended.at;
-    return { id: j.id, title: j.title, first: word, second: ago < 60_000 ? "just now" : `${span(ago)} ago`, tone: j.ended.result === "failed" ? "bad" : undefined, log: j.log };
+    return { id: j.id, title: j.title, first: word, second: ago(now - j.ended.at), tone: j.ended.result === "failed" ? "bad" : undefined, log: j.log };
   }
   if (j.progress) return { id: j.id, title: j.title, share: share(j.progress), first: amount(j.progress), second: left(j.progress, now, j.partOfMore), log: j.log };
   const first = j.port ? `On port ${j.port}` : "Running";

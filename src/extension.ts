@@ -1,13 +1,23 @@
 import * as vscode from "vscode";
 import { away, claim, play, watch } from "./calls";
 import { clear, find, many, Pile, size } from "./cleanup";
-import { Probe, Snapshot } from "./probe";
+import { Finder, folders, openChat } from "./find";
+import { Probe, processes, Snapshot } from "./probe";
+import { atRisk, carryOn, Note, Notes, offer } from "./restart";
 import { change, Plugin, plugins } from "./shop";
 import { Bar, screen, statusBar } from "./words";
 
 const SEEN = 3_000;
 const HIDDEN = 10_000;
 const FRAME = 150;
+
+/** Built-in commands that end the chats in this window, and the word for each. */
+const ENDS: Record<string, string> = {
+  "workbench.action.reloadWindow": "Reload",
+  "workbench.action.restartExtensionHost": "Restart",
+  "workbench.action.closeWindow": "Close",
+  "workbench.action.quit": "Quit",
+};
 
 export function activate(context: vscode.ExtensionContext) {
   const probe = new Probe();
@@ -22,6 +32,47 @@ export function activate(context: vscode.ExtensionContext) {
   let again = false;
   let stopped = false;
   let frame = 0;
+
+  const notes = new Notes(vscode.Uri.joinPath(context.globalStorageUri, "jobs").fsPath);
+  const finder = new Finder(context.globalStorageUri.fsPath);
+  const guards = new Map<string, vscode.Disposable>();
+  // Taking over a built-in command is the only way to be asked first, so it is held only while something runs.
+  const guardRestart = () => {
+    for (const [id, word] of Object.entries(ENDS)) {
+      const risky = last && atRisk(last, id.endsWith("quit")).length > 0;
+      if (risky && !guards.has(id)) guards.set(id, vscode.commands.registerCommand(id, () => ask(id, word)));
+      if (!risky) release(id);
+    }
+  };
+  const release = (id: string) => {
+    guards.get(id)?.dispose();
+    guards.delete(id);
+  };
+  const ask = async (id: string, word: string) => {
+    last = await probe.look().catch(() => last);
+    if (last) notes.write(last);
+    const lines = last ? atRisk(last, id.endsWith("quit")) : [];
+    if (lines.length) {
+      const yes = await vscode.window.showWarningMessage(
+        `${word} now? ${lines.length === 1 ? "Something is" : `${lines.length} things are`} still running.`,
+        { modal: true, detail: `${lines.join("\n")}\n\n${lines.length === 1 ? "It" : "They"} will stop.` },
+        `${word} Anyway`,
+      );
+      if (!yes) return;
+    }
+    release(id);
+    await vscode.commands.executeCommand(id);
+  };
+  const offerCutOff = async () => {
+    const cut = await notes.cutOff(await processes(Date.now()), folders(), Date.now());
+    const byChat = new Map<string, Note[]>();
+    for (const n of cut) byChat.set(n.chat, [...(byChat.get(n.chat) ?? []), n]);
+    for (const [chat, list] of byChat) {
+      void vscode.window.showWarningMessage(offer(list), "Ask Claude to Carry On", "Not Now").then((a) => {
+        if (a === "Ask Claude to Carry On") return openChat(chat, { text: carryOn(list), name: list[0].chatName });
+      }).then(undefined, (e) => vscode.window.showErrorMessage(`That chat did not open: ${e.message}`));
+    }
+  };
 
   const two = (n: number) => String(n).padStart(2, "0");
   const draw = () => {
@@ -42,6 +93,8 @@ export function activate(context: vscode.ExtensionContext) {
     clearTimeout(timer);
     try {
       last = await probe.look();
+      notes.write(last);
+      guardRestart();
       bar = statusBar(last);
       item.tooltip = bar.tip;
       item.accessibilityInformation = { label: `Kettle: ${bar.text}` };
@@ -64,6 +117,10 @@ export function activate(context: vscode.ExtensionContext) {
     draw();
   }, FRAME);
 
+  // Straight after a restart the old programs may still be closing, so the first look waits a moment.
+  const cutTimer = setInterval(() => void offerCutOff().catch((e) => console.error("Kettle", e)), 6_000);
+  const wishTimer = setInterval(() => void finder.grant(), 1_000);
+
   const settings = () => vscode.workspace.getConfiguration("kettle");
   const setSound = (v: string | undefined) => () => settings().update("sound", v, vscode.ConfigurationTarget.Global);
   const quiet = watch(async ({ call, key }) => {
@@ -77,8 +134,9 @@ export function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     item,
-    { dispose: () => { stopped = true; clearTimeout(timer); clearInterval(moving); quiet(); } },
+    { dispose: () => { stopped = true; clearTimeout(timer); [moving, cutTimer, wishTimer].forEach(clearInterval); quiet(); finder.dispose(); [...guards.keys()].forEach(release); } },
     vscode.commands.registerCommand("kettle.show", () => vscode.commands.executeCommand("kettle.view.focus")),
+    vscode.commands.registerCommand("kettle.find", () => finder.pick()),
     vscode.commands.registerCommand("kettle.soundOff", setSound("off")),
     vscode.commands.registerCommand("kettle.soundOn", setSound(undefined)),
     vscode.commands.registerCommand("kettle.cleanUp", guard(cleanUp)),

@@ -1,0 +1,96 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { atRisk, Notes, offer, carryOn } = require("../out/restart");
+const { Library, search, near } = require("../out/search");
+
+const { serves } = require("../out/probe");
+
+const home = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "kettle-"));
+test.after(() => fs.rmSync(home, { recursive: true, force: true }));
+const job = (o) => ({ id: "j1", title: "Render", started: 1000, pid: 50, log: "", output: path.join(home, "none"), progress: { done: 12, total: 40, unit: "count" }, ...o });
+const chat = (o) => ({ id: "c1", name: "Room", pid: 40, cwd: "/w", own: true, busy: false, jobs: [], helpers: [], ...o });
+const snap = (...sessions) => ({ now: 10_000, sessions });
+const procs = (...list) => new Map(list.map(([pid, started, command]) => [pid, { pid, ppid: 1, started, command }]));
+
+test("warns about jobs and busy chats in this window, not servers or finished work", () => {
+  const s = snap(chat({ jobs: [job(), job({ id: "j2", port: 3000, progress: undefined }), job({ id: "j3", ended: { at: 1, result: "done" } })] }), chat({ own: false, busy: true, name: "Other" }));
+  assert.deepEqual(atRisk(s, false), ["Render: 12 of 40"]);
+  assert.deepEqual(atRisk(s, true), ["Render: 12 of 40", "Other: Claude is working"]);
+  assert.deepEqual(atRisk(snap(chat()), true), []);
+});
+
+test("offers a job again only when its chat was closed under it", async () => {
+  const dir = path.join(home, "notes");
+  const go = async (j, list, folders = ["/w"], now = 20_000) => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    const n = new Notes(dir);
+    n.write(snap(chat({ jobs: [j] })));
+    return (await n.cutOff(procs(...list), folders, now)).map((x) => x.at);
+  };
+  const done = path.join(home, "done.output");
+  fs.writeFileSync(done, "40/40\n\n[exited with code 0]\n");
+  assert.deepEqual(await go(job(), []), ["12 of 40"], "job and chat both gone");
+  const further = path.join(home, "further.output");
+  fs.writeFileSync(further, "17/40\n18/40\n");
+  assert.deepEqual(await go(job({ output: further }), []), ["18 of 40"], "the log knows better than the note");
+  assert.deepEqual(await go(job(), [[50, 1000, "bash x"], [40, 0, "claude"]]), [], "still running");
+  assert.deepEqual(await go(job(), [[50, 900_000, "other"]]), ["12 of 40"], "its number was used again by something else");
+  assert.deepEqual(await go(job(), [[40, 0, "/x/claude"]]), [], "stopped on purpose, the chat is still open");
+  assert.deepEqual(await go(job({ output: done }), []), [], "it had finished");
+  assert.deepEqual(await go(job(), [], ["/other"]), [], "belongs to another window");
+  assert.equal(fs.readdirSync(dir).length, 1, "and is left for that window");
+  assert.deepEqual(await go(job(), [], ["/w"], 10 * 86_400_000), [], "too old to matter");
+});
+
+test("only one window offers a job", async () => {
+  const dir = path.join(home, "race");
+  const [a, b] = [new Notes(dir), new Notes(dir)];
+  a.write(snap(chat({ jobs: [job()] })));
+  assert.deepEqual([(await a.cutOff(new Map(), ["/w"], 20_000)).length, (await b.cutOff(new Map(), ["/w"], 20_000)).length], [1, 0]);
+});
+
+test("says plainly what was cut off", () => {
+  const n = { title: "Render", at: "12 of 40", chatName: "Room" };
+  assert.equal(offer([n]), "“Render” was cut off at 12 of 40.");
+  assert.equal(offer([n, { ...n, title: "Server", at: undefined }]), "2 jobs were cut off in “Room”: Render (12 of 40), Server.");
+  assert.match(carryOn([n]), /- Render \(was at 12 of 40\)\nPlease carry on from where it stopped/);
+});
+
+test("finds chats by what was said, with typos, and reads only what is new", async () => {
+  const root = path.join(home, "projects");
+  fs.mkdirSync(path.join(root, "p"), { recursive: true });
+  const say = (role, text, o = {}) => JSON.stringify({ type: role, cwd: "/Users/a/shop", timestamp: "2026-01-02T00:00:00Z", message: { role, content: [{ type: "text", text }] }, ...o }) + "\n";
+  const file = (n) => path.join(root, "p", n + ".jsonl");
+  fs.writeFileSync(file("a"), say("user", "make the checkout button green <system-reminder>secret pancake</system-reminder>") + JSON.stringify({ type: "ai-title", aiTitle: "Shop page" }) + "\n" + say("assistant", "The **checkout** button is green now"));
+  fs.writeFileSync(file("b"), say("user", "why is the kettle slow") + JSON.stringify({ type: "user", message: { role: "user", content: [{ type: "tool_result", content: "checkout" }] } }) + "\n");
+  fs.writeFileSync(file("c"), say("user", "checkout from a script", { entrypoint: "sdk-cli" }));
+  fs.writeFileSync(file("d"), say("user", "checkout in temp", { cwd: "/private/tmp/x" }));
+  const lib = new Library(root);
+  assert.equal(await lib.refresh(), 2);
+  const ids = (q) => search(lib.all(), q).map((h) => h.id);
+  assert.deepEqual(ids("checkout green"), ["a"]);
+  assert.deepEqual(ids("chekcout"), ["a"], "typo");
+  assert.deepEqual(ids("checkout kettle"), [], "every word has to be there");
+  assert.deepEqual(ids("pancake"), [], "hidden notes are not things people said");
+  assert.deepEqual(ids("shop"), ["a"], "titles count");
+  assert.equal(search(lib.all(), "kettle")[0].title, "why is the kettle slow");
+  const line = say("user", "now add a tea timer");
+  fs.appendFileSync(file("b"), line.slice(0, 40));
+  await lib.refresh();
+  assert.deepEqual(ids("timer"), [], "half a line waits");
+  fs.appendFileSync(file("b"), line.slice(40));
+  await lib.refresh();
+  assert.deepEqual(ids("timer"), ["b"]);
+  assert.deepEqual([near("kettle", "ketlte"), near("kettle", "kettles"), near("kettle", "kitten")], [true, true, false]);
+});
+
+test("tells a server from a test run that starts one", () => {
+  const at = (tree, ports) => serves(1, (p) => tree[p] ?? [], (p) => ports[p]);
+  assert.equal(at({ 1: [2], 2: [3], 3: [4] }, { 3: 3000 }), 3000);
+  assert.equal(at({ 1: [2, 3] }, { 2: 5173, 3: 8000 }), 5173, "two servers side by side");
+  assert.equal(at({ 1: [2, 3] }, { 2: 3100 }), undefined, "a server and a browser");
+  assert.equal(at({ 1: [2] }, {}), undefined);
+});

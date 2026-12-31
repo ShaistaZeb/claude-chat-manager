@@ -10,6 +10,8 @@ export interface Job {
   title: string;
   started: number;
   log: string;
+  output: string;
+  pid: number;
   progress?: Progress;
   /** The counted work is one command inside a longer script, so more may follow. */
   partOfMore?: boolean;
@@ -24,6 +26,10 @@ export interface Helper {
 export interface Session {
   id: string;
   name: string;
+  pid: number;
+  cwd: string;
+  /** Runs inside this VS Code window, so reloading the window ends it. */
+  own: boolean;
   busy: boolean;
   /** Stopped until the person answers: "permission prompt" and the like. */
   waiting?: string;
@@ -83,7 +89,7 @@ async function openFiles(pids: number[]): Promise<Map<number, Open>> {
     const o = found.get(pid);
     if (!o || !f.fd) return;
     if (f.listen) o.port ??= +(f.name.match(/:(\d+)$/)?.[1] ?? 0) || undefined;
-    const output = f.fd === "1" || f.fd === "2" || /\.(log|txt|out|output)$/.test(f.name);
+    const output = f.fd === "1" || f.fd === "2" || (/\.(log|txt|out|output)$/.test(f.name) && !/\/\d{6}\.log$/.test(f.name)); // 000003.log is a browser's own
     if (f.type === "REG" && /[wu]/.test(f.access) && output) o.logs.add(f.name);
   };
   for (const line of out.split("\n")) {
@@ -135,6 +141,22 @@ export function chats(): Chat[] {
   });
 }
 
+/**
+ * The port of a job that is only a server. A test run also starts a server, but next to its
+ * workers and browsers, so every branch above the listener has to lead to one.
+ */
+export function serves(pid: number, kids: (pid: number) => number[], port: (pid: number) => number | undefined): number | undefined {
+  const own = port(pid);
+  if (own) return own;
+  const below = kids(pid).map((k) => serves(k, kids, port));
+  return below.every(Boolean) ? below[0] : undefined;
+}
+
+/** The code a job ended with, or nothing when it is running or was cut off. */
+export async function exitCode(output: string): Promise<string | undefined> {
+  return (await tail(output, 200).catch(() => "")).match(/\[exited with code (\d+)\]\s*$/)?.[1];
+}
+
 export class Probe {
   private info = new Map<string, JobInfo>();
   private looked = new Set<string>();
@@ -155,12 +177,13 @@ export class Probe {
     const trees = new Map(live.map((s) => [s.pid, below(s.pid)]));
     const open = await openFiles([...new Set([...trees.values()].flat())]);
 
+    const inside = (pid: number): boolean => pid === process.pid || (pid > 1 && procs.has(pid) && inside(procs.get(pid)!.ppid));
     const stillRunning = new Set<string>();
     const watched = new Set<string>();
     const sessions: Session[] = [];
     for (const s of live) {
       const file = this.transcript(s.sessionId);
-      const session: Session = { id: s.sessionId, name: s.name || path.basename(s.cwd ?? "") || "Claude", busy: s.status === "busy" || s.status === "waiting", waiting: s.status === "waiting" ? s.waitingFor || "answer" : undefined, jobs: [], helpers: [] };
+      const session: Session = { id: s.sessionId, pid: s.pid, cwd: s.cwd ?? "", own: inside(s.pid), name: s.name || path.basename(s.cwd ?? "") || "Claude", busy: s.status === "busy" || s.status === "waiting", waiting: s.status === "waiting" ? s.waitingFor || "answer" : undefined, jobs: [], helpers: [] };
       if (file && session.busy) session.step = await this.step(file);
 
       const byTask = new Map<string, number[]>();
@@ -185,9 +208,9 @@ export class Probe {
           if (found.progress) session.stepProgress = found.progress;
           continue;
         }
-        const port = pids.map((p) => open.get(p)?.port).find(Boolean);
+        const port = serves(root.pid, (p) => kids.get(p) ?? [], (p) => open.get(p)?.port);
         const job: Job = {
-          id, title: tidy(info.title), started: root.started, log: found.log, progress: found.progress,
+          id, title: tidy(info.title), started: root.started, pid: root.pid, output, log: found.log, progress: found.progress,
           partOfMore: found.counter !== undefined && found.counter !== root.pid,
           port: found.progress ? undefined : port,
         };
@@ -202,7 +225,7 @@ export class Probe {
     for (const [id, was] of this.running) {
       if (stillRunning.has(id)) continue;
       this.running.delete(id);
-      const code = (await tail(this.outputOf(was), 200).catch(() => "")).match(/\[exited with code (\d+)\]\s*$/)?.[1];
+      const code = await exitCode(was.job.output);
       was.job.ended = { at: now, result: code === undefined ? "stopped" : code === "0" ? "done" : "failed" };
       this.ended.set(id, was);
     }
@@ -212,11 +235,6 @@ export class Probe {
     }
     this.pace.keep(watched);
     return { now, sessions };
-  }
-
-  private outputs = new Map<string, string>();
-  private outputOf(was: { job: Job }) {
-    return this.outputs.get(was.job.id) ?? was.job.log;
   }
 
   private transcript(id: string): string | undefined {
@@ -252,7 +270,6 @@ export class Probe {
   }
 
   private async jobInfo(file: string, id: string, output: string): Promise<JobInfo | undefined> {
-    this.outputs.set(id, output);
     const known = this.info.get(id);
     if (known) return known;
     try {

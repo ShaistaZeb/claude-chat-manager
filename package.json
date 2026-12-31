@@ -2,7 +2,7 @@
   "name": "kettle",
   "displayName": "Kettle",
   "description": "Keeps an eye on your Claude Code chats: shows how far they are, calls you when they need you, and clears up after them.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "zeb",
   "license": "MIT",
   "private": true,
@@ -26,6 +26,12 @@
         "command": "kettle.show",
         "title": "Show Progress",
         "category": "Kettle"
+      },
+      {
+        "command": "kettle.find",
+        "title": "Find a Chat",
+        "category": "Kettle",
+        "icon": "$(search)"
       },
       {
         "command": "kettle.soundOff",
@@ -74,24 +80,29 @@
     "menus": {
       "view/title": [
         {
-          "command": "kettle.add",
+          "command": "kettle.find",
           "when": "view == kettle.view",
           "group": "navigation@1"
         },
         {
-          "command": "kettle.cleanUp",
+          "command": "kettle.add",
           "when": "view == kettle.view",
           "group": "navigation@2"
         },
         {
+          "command": "kettle.cleanUp",
+          "when": "view == kettle.view",
+          "group": "navigation@3"
+        },
+        {
           "command": "kettle.soundOff",
           "when": "view == kettle.view && config.kettle.sound != off",
-          "group": "navigation@3"
+          "group": "navigation@4"
         },
         {
           "command": "kettle.soundOn",
           "when": "view == kettle.view && config.kettle.sound == off",
-          "group": "navigation@3"
+          "group": "navigation@4"
         }
       ],
       "commandPalette": [
