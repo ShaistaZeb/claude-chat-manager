@@ -2,7 +2,7 @@
   "name": "kettle",
   "displayName": "Kettle",
   "description": "See how far your Claude Code chats are, hear when they need you, find old chats, and keep a restart from killing long jobs.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "zeb",
   "license": "MIT",
   "private": true,
@@ -627,7 +627,7 @@
     "look": "npm run compile && node test/look.js",
     "build": "esbuild src/extension.ts src/searchWorker.ts --bundle --platform=node --target=node18 --external:vscode --outdir=dist --minify",
     "vscode:prepublish": "tsc -p . --noEmit && npm run build",
-    "package": "npx @vscode/vsce package --allow-missing-repository --out kettle.vsix"
+    "package": "npx @vscode/vsce package --allow-missing-repository --no-rewrite-relative-links --out kettle.vsix"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
@@ -637,7 +637,7 @@
   },
   "icon": "media/icon.png",
   "galleryBanner": {
-    "color": "#2f474d",
+    "color": "#1f1f1f",
     "theme": "dark"
   },
   "keywords": [

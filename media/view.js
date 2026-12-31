@@ -28,6 +28,39 @@ function arrange(parent, children) {
   while (parent.children.length > children.length) parent.lastChild.remove();
 }
 
+// Which sections are folded away is remembered from one day to the next.
+const folded = { idle: true, ...vscode.getState()?.folded };
+
+function section(g) {
+  const n = keep(`group/${g.id}`, () => {
+    const count = el("span", "count"), inside = el("div", "inside"), body = el("div", "body", inside);
+    const head = el("button", "head", $("arrow").content.cloneNode(true), el("span", "cut", g.name), count);
+    const root = el("section", "group", head, body);
+    const fold = () => {
+      root.classList.toggle("folded", Boolean(folded[g.id]));
+      head.setAttribute("aria-expanded", String(!folded[g.id]));
+    };
+    body.id = `in-${g.id}`;
+    head.setAttribute("aria-controls", body.id);
+    head.onclick = () => {
+      folded[g.id] = !folded[g.id];
+      vscode.setState({ folded });
+      fold();
+    };
+    fold();
+    return { root, count, inside };
+  });
+  put(n.count, String(g.chats.length));
+  arrange(n.inside, g.chats.map(chat));
+  return n.root;
+}
+
+function chat(c) {
+  const n = keep(`chat/${c.id}`, () => ({ root: el("div", "chat") }));
+  arrange(n.root, [name(c), ...c.rows.map((r) => row(c, r))]);
+  return n.root;
+}
+
 /** A chat's name. It is a button only when pressing it can open the chat. */
 function name(c) {
   const root = keep(`name/${c.id}/${c.opens}`, () => {
@@ -72,19 +105,7 @@ let screen;
 function showChats() {
   if (!screen) return;
   kept.forEach((n) => (n.used = false));
-  const parts = screen.busy.map((c) => {
-    const n = keep(`chat/${c.id}`, () => ({ root: el("section", "chat") }));
-    arrange(n.root, [name(c), ...c.rows.map((r) => row(c, r))]);
-    return n.root;
-  });
-  if (screen.idle.length) {
-    const n = keep("idle", () => {
-      const label = el("div", "label", "Idle"), list = el("div");
-      return { root: el("section", "idle", label, list), list };
-    });
-    arrange(n.list, screen.idle.map(name));
-    parts.push(n.root);
-  }
+  const parts = screen.groups.map(section);
   arrange(now, parts);
   for (const [k, n] of kept) if (!n.used) kept.delete(k);
   if (!q.value.trim()) put(say, parts.length ? "" : "No Claude chats are open.");
@@ -170,7 +191,7 @@ function clear() {
 $("clear").onclick = clear;
 
 window.addEventListener("message", ({ data }) => {
-  if (data.busy) {
+  if (data.groups) {
     screen = data;
     showChats();
   } else if (data.list) showHits(data);

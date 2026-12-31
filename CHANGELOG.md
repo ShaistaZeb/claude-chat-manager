@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- The panel is divided into Needs you, Running, Finished and Idle. Sections fold, and Idle starts closed
+- New icon in sharper colours, without a background
+- Videos in the README that show how to use each part
+
 ## 1.1.0
 
 - Search now lives in the side panel, with the words you looked for picked out

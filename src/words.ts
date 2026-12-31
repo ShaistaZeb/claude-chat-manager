@@ -41,23 +41,31 @@ export interface Row {
   tone?: "bad" | "asks";
   log?: string;
 }
-interface Named {
+export interface Chat {
   id: string;
   name: string;
   /** Pressing it can open the chat. One running in a terminal is already where the person put it. */
   opens: boolean;
+  rows: Row[];
+}
+/** One section of the panel. */
+export interface Group {
+  id: "asks" | "running" | "finished" | "idle";
+  name: string;
+  chats: Chat[];
 }
 export interface Screen {
-  busy: (Named & { rows: Row[] })[];
-  idle: Named[];
+  groups: Group[];
 }
 
 const share = (p?: Progress) => (p?.total ? p.done / p.total : undefined);
 const since = (ms: number) => (ms < 60_000 ? undefined : span(ms));
 
-function jobRow(j: Job, now: number): Row {
+function jobRow(j: Job, now: number, over: boolean): Row {
   const row = { id: j.id, title: j.title, log: j.log };
   if (j.ended) {
+    // Under "Finished" the word would be said twice.
+    if (over && j.ended.result === "done") return { ...row, time: ago(now - j.ended.at) };
     const word = { done: "Finished", failed: "Failed", stopped: "Stopped" }[j.ended.result];
     return { ...row, note: `${word} ${ago(now - j.ended.at)}`, tone: j.ended.result === "failed" ? "bad" : undefined };
   }
@@ -78,13 +86,21 @@ function rows(s: Session, now: number): Row[] {
   for (const h of s.helpers) out.push({ id: h.id, title: h.title, note: h.doing });
   // Work with an end first, servers last.
   const jobs = [...s.jobs].sort((a, b) => rank(a) - rank(b) || a.started - b.started);
-  return out.concat(jobs.map((j) => jobRow(j, now)));
+  return out.concat(jobs.map((j) => jobRow(j, now, group(s) === "finished")));
 }
 const rank = (j: Job) => (j.ended ? 2 : j.progress ? 0 : j.port ? 3 : 1);
 
+const GROUPS: [Group["id"], string][] = [["asks", "Needs you"], ["running", "Running"], ["finished", "Finished"], ["idle", "Idle"]];
+
+function group(s: Session): Group["id"] {
+  if (s.waiting) return "asks";
+  if (s.busy || s.helpers.length || s.jobs.some((j) => !j.ended)) return "running";
+  return s.jobs.length ? "finished" : "idle";
+}
+
 export function screen(snap: Snapshot): Screen {
-  const all = snap.sessions.map((s) => ({ id: s.id, name: s.name, opens: s.tab, rows: rows(s, snap.now) }));
-  return { busy: all.filter((c) => c.rows.length), idle: all.filter((c) => !c.rows.length).map(({ rows: _, ...c }) => c) };
+  const of = (id: Group["id"]) => snap.sessions.filter((s) => group(s) === id).map((s) => ({ id: s.id, name: s.name, opens: s.tab, rows: rows(s, snap.now) }));
+  return { groups: GROUPS.map(([id, name]) => ({ id, name, chats: of(id) })).filter((g) => g.chats.length) };
 }
 
 export interface Bar {

@@ -3,7 +3,7 @@ import type { Finder, Place } from "./find";
 import type { Snapshot } from "./probe";
 import { screen } from "./words";
 
-/** The side panel: search on top, then every open chat and what runs under it. */
+/** The side panel: search on top, then the open chats in sections that fold, like the editor's own panels. */
 export class Panel implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
   private last?: Snapshot;
@@ -88,13 +88,13 @@ export class Panel implements vscode.WebviewViewProvider {
 </head>
 <body>
 <div id="find"><div id="field">
-<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="m10.3 10.3 3.4 3.4"/></svg>
 <input id="q" type="text" placeholder="Search your chats" aria-label="Search your chats" role="combobox" aria-expanded="false" aria-controls="hits" autocomplete="off" spellcheck="false">
 <button id="clear" class="icon" title="Clear" aria-label="Clear" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7m0-7-7 7"/></svg></button>
 </div></div>
 <div id="hits" role="listbox" aria-label="Chats found" hidden></div>
 <main id="now"></main>
 <p id="say" role="status" hidden></p>
+<template id="arrow"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4.5L12.5 6"/></svg></template>
 <template id="log"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 4.5h9M3.5 8h9M3.5 11.5h5.5"/></svg></template>
 <script src="${at("view.js")}"></script>
 </body>

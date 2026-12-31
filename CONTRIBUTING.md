@@ -18,3 +18,5 @@ Made by script, so change the script and not the file (the first needs `fonttool
     python3 tools/make-sounds.py    # media/*.wav
 
 `media/icon.png` is `tools/store-icon.svg` at 256 by 256.
+
+The videos in `docs/` show made-up chats. They are not in the package: the store loads them from the repository. So once `repository` is set in `package.json`, take `--no-rewrite-relative-links` out of the `package` script.

@@ -127,3 +127,13 @@ test("a refresh right behind a search does not empty its answer, a newer search 
   assert.deepEqual(got[1].map((h) => [h.id, h.words]), [["a", ["checkout"]]], "and the word that was meant is picked out");
   assert.deepEqual([got[3].length, got[4].length], [0, 1]);
 });
+
+test("sorts chats into sections, and leaves out the empty ones", () => {
+  const { screen } = require("../out/words");
+  const done = { ended: { at: 1000, result: "done" }, progress: undefined };
+  const all = [chat({ id: "idle" }), chat({ id: "over", jobs: [job(done)] }), chat({ id: "both", jobs: [job(done), job({ id: "j2" })] }), chat({ id: "busy", busy: true }), chat({ id: "asks", busy: true, waiting: "permission prompt" })];
+  const { groups } = screen(snap(...all));
+  assert.deepEqual(groups.map((g) => [g.name, g.chats.map((c) => c.id)]), [["Needs you", ["asks"]], ["Running", ["both", "busy"]], ["Finished", ["over"]], ["Idle", ["idle"]]]);
+  assert.deepEqual([groups[2].chats[0].rows[0].time, groups[2].chats[0].rows[0].note], ["just now", undefined], "the section already says finished");
+  assert.deepEqual(screen(snap(chat())).groups.map((g) => g.id), ["idle"]);
+});
