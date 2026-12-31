@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- Each chat is a card: its name stands out, and what it is doing sits below in smaller, quieter text
+- Warm, softer colours in the icon, the panel and the skill pages
+- A guide with short videos: run Claude Chats: How to Use It
+- Shorter description, without broken pictures
+
 ## 1.3.0
 
 - New name, Chat Manager for Claude Code (it was Kettle), and a new icon. Settings now start with `claudeChats.`

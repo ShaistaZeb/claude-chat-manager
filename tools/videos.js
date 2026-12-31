@@ -172,7 +172,7 @@ class Window {
       return `file '${f}'\nduration ${Math.max(0.01, (film[i + 1]?.[0] ?? end) - t).toFixed(3)}\n`;
     });
     fs.writeFileSync(path.join(dir, "list.txt"), `ffconcat version 1.0\n${files.join("")}file '${path.join(dir, `${film.length - 1}.png`)}'\n`);
-    const look = `crop=iw:ih*${(SIZE[1] - TITLE) / SIZE[1]}:0:ih*${TITLE / SIZE[1]},fps=12,scale=1200:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=160:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`;
+    const look = `crop=iw:ih*${(SIZE[1] - TITLE) / SIZE[1]}:0:ih*${TITLE / SIZE[1]},fps=10,scale=1100:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`;
     execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", path.join(dir, "list.txt"), "-vf", look, path.join(here, "docs", `${name}.gif`)]);
     console.log(name, `${(end - film[0][0]).toFixed(0)} s, ${Math.round(fs.statSync(path.join(here, "docs", `${name}.gif`)).size / 1024)} KB`);
   }

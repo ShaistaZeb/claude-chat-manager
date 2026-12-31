@@ -21,4 +21,4 @@ Made by script, so change the script and not the file (the first needs `fonttool
 
 `media/icon.png` is `tools/store-icon.svg` at 256 by 256.
 
-The videos in `docs/` show made-up chats. `npm run build && node tools/videos.js` records them again, or only the ones you name. They are not in the package: the store loads them from the repository. So once `repository` is set in `package.json`, take `--no-rewrite-relative-links` out of the `package` script.
+The videos in `docs/` show made-up chats. `npm run build && node tools/videos.js` records them again, or only the ones you name. They play in the guide (`Claude Chats: How to Use It`). An extension's own page can only load them from a public address, so `npm run package` leaves them out of the packaged README until `repository` is set in `package.json`.

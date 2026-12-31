@@ -1,3 +1,4 @@
+import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
 import { busy } from "./dialogs";
@@ -80,6 +81,12 @@ export class Shelf {
       dir: p.dir,
       plugin: p,
     });
+  }
+
+  /** How to use this extension: its README, with the videos the editor leaves out of an extension's own page. */
+  async guide(dir: string) {
+    const text = ["guide.md", "README.md"].map((f) => path.join(dir, f)).find((f) => fs.existsSync(f));
+    if (text) await this.show({ id: "guide", name: "How to use Claude Chats", from: "", about: "", acts: [], text: fs.readFileSync(text, "utf8").replace(/^# .*\n/, ""), dir });
   }
 
   /** The site does not let programs read its pages, so the words come from the author's own repository. */

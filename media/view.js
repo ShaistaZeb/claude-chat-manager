@@ -62,8 +62,10 @@ function group(g) {
 }
 
 function chat(c) {
-  const n = keep(`chat/${c.id}`, () => ({ root: el("div", "chat") }));
-  arrange(n.root, [name(c), ...c.rows.map((r) => row(c, r))]);
+  const n = keep(`chat/${c.id}`, () => ({ root: el("div"), work: el("div", "work") }));
+  n.root.className = `chat ${c.rows.length ? "card" : "plain"}`;
+  arrange(n.work, c.rows.map((r) => row(c, r)));
+  arrange(n.root, c.rows.length ? [name(c), n.work] : [name(c)]);
   return n.root;
 }
 
@@ -180,8 +182,9 @@ function marked(text, words) {
   return text.split(any).map((t, i) => (i % 2 ? el("mark", "", t) : t));
 }
 
+/** Something found. One that has only a name is a plain line, any other a card. */
 function hit(id, message, ...inside) {
-  const root = el("div", "hit", ...inside);
+  const root = el("div", `hit ${inside.length > 1 ? "card" : "plain"}`, ...inside);
   root.id = id;
   root.setAttribute("role", "option");
   root.onclick = () => {
@@ -212,7 +215,7 @@ function showShelf({ groups }) {
         cut.title = i.name;
         return hit(`skill-${i.id}`, { skill: i.id }, cut, ...(i.about ? [el("div", "said", ...marked(i.about, words))] : []));
       }),
-      ...(g.note ? [el("p", "note", g.note)] : []),
+      ...(g.note ? [el("p", "more", g.note)] : []),
     );
     put(s.count, g.count.toLocaleString());
     return s.root;

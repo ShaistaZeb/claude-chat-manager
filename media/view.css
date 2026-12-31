@@ -1,4 +1,5 @@
-/* Text follows the editor: its font and its size, so the panel matches everything beside it. */
+/* Text follows the editor's font and size. There are two sizes and two weights:
+   a name is strong, what belongs to it is small and quiet, and a section's name is small, quiet and strong. */
 body {
   margin: 0;
   padding: 0 0.6em 0.8em;
@@ -6,13 +7,26 @@ body {
   font-size: var(--vscode-font-size, 13px);
   font-weight: 400;
   line-height: 1.45;
-  color: var(--vscode-sideBar-foreground, var(--vscode-foreground));
-  --quiet: var(--vscode-descriptionForeground);
+  color: var(--ink);
+  --ink: var(--vscode-foreground);
+  --ground: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  /* The editor's own quiet colour is the same as its text in some light themes, so it is mixed here. */
+  --quiet: color-mix(in srgb, var(--ink) 74%, var(--ground));
   --small: 0.923em;
-  --in: 1.85em;
-  --line: var(--vscode-sideBarSectionHeader-border, color-mix(in srgb, var(--vscode-foreground) 14%, transparent));
-  --hover: var(--vscode-list-hoverBackground, color-mix(in srgb, var(--vscode-foreground) 9%, transparent));
+  --side: 0.75em;
+  --round: 0.45em;
+  --card: color-mix(in srgb, var(--ink) 6%, transparent);
+  --edge: transparent;
+  --line: color-mix(in srgb, var(--ink) 11%, transparent);
+  --hover: color-mix(in srgb, var(--ink) 9%, transparent);
+  /* The icon's two colours: apricot on dark, fig on light. */
+  --warm: #dfa487;
+  --ask: #e3b266;
+  --bad: #e58a7b;
 }
+.vscode-light { --ink: color-mix(in srgb, var(--vscode-foreground) 85%, #000); --quiet: color-mix(in srgb, var(--ink) 80%, var(--ground)); --warm: #8f4852; --ask: #825308; --bad: #b0382c; }
+.vscode-high-contrast-light { --warm: #82404a; --ask: #7a4d0c; --bad: #a02d22; }
+.vscode-high-contrast { --quiet: var(--ink); --card: transparent; --edge: var(--vscode-contrastBorder); --line: var(--vscode-contrastBorder); }
 button, input { font: inherit; color: inherit; }
 button { padding: 0; border: 0; background: none; text-align: left; }
 button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
@@ -20,70 +34,73 @@ svg { display: block; width: 1.23em; height: 1.23em; fill: none; stroke: current
 [hidden] { display: none !important; }
 
 /* Tabs and search */
-#top { position: sticky; top: 0; z-index: 1; background: var(--vscode-sideBar-background); }
-#tabs { display: flex; gap: 1.1em; padding: 0 0.5em; }
+#top { position: sticky; top: 0; z-index: 1; background: var(--ground); }
+#tabs { display: flex; gap: 1.2em; padding: 0 0.3em; }
 #tabs button { padding: 0.35em 0 0.4em; border-bottom: 1px solid transparent; color: var(--quiet); cursor: pointer; }
-#tabs button:hover { color: var(--vscode-foreground); }
-#tabs button[aria-selected="true"] { border-color: var(--vscode-panelTitle-activeBorder, var(--vscode-foreground)); color: var(--vscode-foreground); }
-#find { padding: 0.6em 0 0.75em; }
-#field { display: flex; align-items: center; gap: 0.45em; padding: 0 0.25em 0 0.5em; border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent)); border-radius: 0.35em; background: var(--vscode-input-background); color: var(--quiet); }
+#tabs button:hover { color: var(--ink); }
+#tabs button[aria-selected="true"] { border-color: var(--warm); color: var(--ink); }
+#find { padding: 0.6em 0 0.5em; }
+#field { display: flex; align-items: center; gap: 0.45em; padding: 0 0.25em 0 var(--side); border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent)); border-radius: var(--round); background: var(--vscode-input-background); color: var(--quiet); }
 #field:focus-within { border-color: var(--vscode-focusBorder); }
-#q { flex: 1; min-width: 0; padding: 0.22em 0; border: 0; outline: 0; background: none; color: var(--vscode-input-foreground); }
+#q { flex: 1; min-width: 0; padding: 0.25em 0; border: 0; outline: 0; background: none; color: var(--vscode-input-foreground); }
 #q::placeholder { color: var(--vscode-input-placeholderForeground); opacity: 1; }
 .icon { flex: none; padding: 0.15em; border-radius: 0.3em; color: var(--quiet); cursor: pointer; }
-.icon:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
+.icon:hover { background: var(--hover); color: var(--ink); }
 
-/* Sections, drawn like the editor's own: an arrow, a name, how many, and a line between two of them */
-.group + .group { border-top: 1px solid var(--line); }
-.head { display: flex; align-items: center; gap: 0.4em; box-sizing: border-box; width: 100%; height: 2.15em; padding: 0 0.4em 0 0.3em; border-radius: 0.3em; font-weight: 600; cursor: pointer; }
-.head .cut { flex: 1; font-size: var(--small); }
+/* Sections: an arrow, a name and how many */
+.group + .group { margin-top: 0.5em; }
+.head { display: flex; align-items: center; gap: 0.3em; box-sizing: border-box; width: 100%; height: 2.2em; padding: 0 calc(var(--side) / 0.923 + 1px) 0 0.15em; border-radius: var(--round); font-size: var(--small); font-weight: 600; color: var(--quiet); cursor: pointer; }
+.head .cut { flex: 1; }
 .head svg { flex: none; transition: transform 0.18s ease-out; }
 .folded .head svg { transform: rotate(-90deg); }
-.count { box-sizing: border-box; min-width: 1.9em; padding: 0.35em 0.5em; border-radius: 1em; font-size: 0.77em; font-weight: 400; line-height: 1.2; text-align: center; background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+.count { font-weight: 400; font-variant-numeric: tabular-nums; }
+.head:hover { color: var(--ink); }
 .body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.18s ease-out; }
 .folded .body { grid-template-rows: 0fr; }
 .inside { min-height: 0; overflow: hidden; transition: visibility 0.18s; }
 .folded .inside { visibility: hidden; }
-.group:not(.folded) .chat:last-child { margin-bottom: 0.7em; }
 
-/* A chat and what runs under it, lined up with the section's name */
-.chat + .chat { margin-top: 0.5em; }
-.name { display: block; box-sizing: border-box; width: 100%; padding: 0.25em 0.4em 0.25em var(--in); border-radius: 0.3em; font-weight: 600; }
-#in-idle .name { font-weight: 400; }
-#in-idle .chat { margin-top: 0; }
+/* A card is one chat, one chat found, or one plugin. What has only a name is a plain line. */
+.card { box-sizing: border-box; width: 100%; border: 1px solid var(--edge); border-radius: var(--round); background: var(--card); overflow: hidden; }
+.card + .card, .card + .plain, .plain + .card { margin-top: 0.45em; }
+.group:not(.folded) .inside > :last-child { margin-bottom: 0.35em; }
+.plain { border: 1px solid transparent; }
+.name { display: block; box-sizing: border-box; width: 100%; padding: 0.5em var(--side); font-weight: 600; }
+.plain .name { padding: 0.25em var(--side); border-radius: var(--round); font-weight: 400; }
 button.name, .hit { cursor: pointer; }
-button.name:hover, .hit:hover, .head:hover { background: var(--hover); }
-.name, .cut { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.row { padding: 0.25em 0.4em 0.25em var(--in); }
-.line { display: flex; align-items: flex-start; gap: 0.6em; }
+button.name:hover, .hit:hover { background: var(--hover); }
+.plain .name, .cut { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.card .name { overflow-wrap: anywhere; }
+
+/* What a chat is doing, under a line below its name */
+.work { padding: 0.25em 0; border-top: 1px solid var(--line); font-size: var(--small); color: var(--quiet); }
+.row { padding: 0.3em calc(var(--side) / 0.923); }
+.line { display: flex; align-items: flex-start; gap: 0.7em; }
 .title { flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.time, .under { font-size: var(--small); color: var(--quiet); font-variant-numeric: tabular-nums; }
-.time { flex: none; line-height: 1.57; }
+.time, .under { font-variant-numeric: tabular-nums; }
+.time { flex: none; }
 .under { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.8em; }
-.line .icon { margin: -0.1em -0.2em 0 -0.2em; }
-.bar { height: 0.3em; margin: 0.4em 0 0.3em; border-radius: 1em; overflow: hidden; background: color-mix(in srgb, var(--vscode-foreground) 13%, transparent); }
-.fill { height: 100%; border-radius: inherit; background: var(--vscode-charts-green); transition: width 0.6s ease-out; }
-.bad .note { color: var(--vscode-errorForeground); }
-.asks .note { color: var(--vscode-editorWarning-foreground); }
+.line .icon { margin: -0.05em -0.25em 0 -0.2em; }
+.bar { height: 0.3em; margin: 0.4em 0 0.3em; border-radius: 1em; overflow: hidden; background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.fill { height: 100%; border-radius: inherit; background: var(--warm); transition: width 0.6s ease-out; }
+.bad .under { color: var(--bad); }
+.asks .under { color: var(--ask); }
 
-/* What the search found */
-.hit { display: block; box-sizing: border-box; width: 100%; padding: 0.45em 0.5em 0.5em; border-radius: 0.3em; }
-.hit[aria-selected="true"] { background: var(--vscode-list-inactiveSelectionBackground, var(--hover)); }
+/* What a search found */
+.hit { padding: 0.5em var(--side) 0.55em; }
 .hit .cut { font-weight: 600; }
-.said { margin: 0.1em 0 0.15em; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.where { display: flex; justify-content: space-between; gap: 0.8em; font-size: var(--small); color: var(--quiet); white-space: nowrap; }
+.hit.plain { padding: 0.25em var(--side); border-radius: var(--round); }
+.hit.plain .cut { font-weight: 400; }
+.hit[aria-selected="true"] { background: color-mix(in srgb, var(--warm) 17%, transparent); }
+.vscode-high-contrast .hit[aria-selected="true"] { background: none; outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.said, .where, .more, #say { font-size: var(--small); color: var(--quiet); }
+.said { margin-top: 0.15em; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.where { display: flex; justify-content: space-between; gap: 0.8em; margin-top: 0.35em; white-space: nowrap; }
 .folder { overflow: hidden; text-overflow: ellipsis; }
-mark { background: none; color: var(--vscode-list-highlightForeground, var(--vscode-textLink-foreground)); }
-#say { margin: 0.4em 0; padding: 0 0.5em; color: var(--quiet); }
+mark { background: none; color: var(--warm); }
+.vscode-high-contrast mark { color: var(--vscode-list-highlightForeground); }
+.more, #say { margin: 0.4em 0; padding: 0 calc(var(--side) / 0.923 + 1px); }
 
-.chat, .hit { animation: in 0.18s ease-out; }
+.chat, #hits .hit { animation: in 0.18s ease-out; }
 @keyframes in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .chat, .hit { animation: none; } .fill, .head svg, .body, .inside { transition: none; } }
-
-/* Skills and plugins: found things inside sections */
-#shelf .hit { padding-left: var(--in); padding-right: 0.4em; animation: none; }
-#shelf .inside > :last-child { margin-bottom: 0.7em; }
-#in-site .hit { padding-top: 0.25em; padding-bottom: 0.25em; }
-#in-site .hit .cut { font-weight: 400; }
-#shelf .said { margin: 0; color: var(--quiet); }
-.note { margin: 0.3em 0 0; padding: 0 0.4em 0 var(--in); color: var(--quiet); }
+@media (prefers-reduced-motion: reduce) { .chat, #hits .hit { animation: none; } .fill, .head svg, .body, .inside { transition: none; } }

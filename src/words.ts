@@ -33,7 +33,7 @@ export function left(p: Progress | undefined, now: number, part?: boolean): stri
 export interface Row {
   id: string;
   title: string;
-  /** How long it has been going, beside the title. */
+  /** Beside the title: how long it has been going, or where a server listens. */
   time?: string;
   share?: number;
   note?: string;
@@ -70,7 +70,7 @@ function jobRow(j: Job, now: number, over: boolean): Row {
     return { ...row, note: `${word} ${ago(now - j.ended.at)}`, tone: j.ended.result === "failed" ? "bad" : undefined };
   }
   if (j.progress) return { ...row, share: share(j.progress), note: amount(j.progress), end: left(j.progress, now, j.partOfMore) };
-  return { ...row, time: since(now - j.started), note: j.port ? `On port ${j.port}` : undefined };
+  return { ...row, time: j.port ? `Port ${j.port}` : since(now - j.started) };
 }
 
 function rows(s: Session, now: number): Row[] {

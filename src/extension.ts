@@ -119,6 +119,7 @@ export function activate(context: vscode.ExtensionContext) {
     command("claudeChats.soundOn", () => setSound(undefined)),
     command("claudeChats.cleanUp", cleanUp),
     command("claudeChats.add", () => panel.search("skills")),
+    command("claudeChats.guide", () => shelf.guide(context.extensionUri.fsPath)),
   );
   void tick();
 }
