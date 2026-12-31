@@ -2,7 +2,7 @@
   "name": "claude-chat-manager",
   "displayName": "Chat Manager for Claude Code",
   "description": "See all your Claude Code chats in one place: progress, sounds, search, skills and clean-up.",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "publisher": "zeb",
   "license": "MIT",
   "private": true,

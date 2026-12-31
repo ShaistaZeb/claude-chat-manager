@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2
+
+- Thinner white outline on the icon, now around the progress bar too
+
 ## 1.5.1
 
 - White outline around the icon
