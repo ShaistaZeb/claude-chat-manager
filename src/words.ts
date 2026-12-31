@@ -1,0 +1,93 @@
+import type { Job, Session, Snapshot } from "./probe";
+import type { Progress } from "./progress";
+
+export function span(ms: number): string {
+  const min = Math.round(ms / 60_000);
+  if (min < 1) return "under a minute";
+  if (min < 60) return `${min} min`;
+  const [h, m] = [Math.floor(min / 60), min % 60];
+  return h >= 24 ? `${Math.floor(h / 24)} d ${h % 24} h` : m ? `${h} h ${m} min` : `${h} h`;
+}
+
+export function amount(p: Progress): string {
+  if (p.unit === "percent") return `${Math.round(p.done)}%`;
+  if (p.total === undefined) return `${p.done} files made`;
+  return `${p.done} of ${p.total}`;
+}
+
+function left(p: Progress | undefined, now: number, part?: boolean): string {
+  // Silent for much longer than its usual pace: say so instead of promising a time.
+  if (p?.lastChange && now - p.lastChange > 5 * 60_000) return `Nothing new for ${span(now - p.lastChange)}`;
+  if (p?.msLeft === undefined || p.done === p.total) return "";
+  return `${p.msLeft < 60_000 ? "" : "~"}${span(p.msLeft)} left${part ? " in this step" : ""}`;
+}
+
+export interface Row {
+  id: string;
+  title: string;
+  share?: number;
+  first: string;
+  second: string;
+  tone?: "bad" | "asks";
+  log?: string;
+}
+export interface Group {
+  id: string;
+  name: string;
+  rows: Row[];
+}
+export interface Screen {
+  groups: Group[];
+  quiet: string[];
+}
+
+const share = (p?: Progress) => (p?.total ? p.done / p.total : undefined);
+
+function jobRow(j: Job, now: number): Row {
+  if (j.ended) {
+    const word = { done: "Finished", failed: "Failed", stopped: "Stopped" }[j.ended.result];
+    const ago = now - j.ended.at;
+    return { id: j.id, title: j.title, first: word, second: ago < 60_000 ? "just now" : `${span(ago)} ago`, tone: j.ended.result === "failed" ? "bad" : undefined, log: j.log };
+  }
+  if (j.progress) return { id: j.id, title: j.title, share: share(j.progress), first: amount(j.progress), second: left(j.progress, now, j.partOfMore), log: j.log };
+  const first = j.port ? `On port ${j.port}` : "Running";
+  return { id: j.id, title: j.title, first, second: `for ${span(now - j.started)}`, log: j.log };
+}
+
+function rows(s: Session, now: number): Row[] {
+  const out: Row[] = [];
+  if (s.busy) {
+    const p = s.stepProgress;
+    out.push({
+      id: "step", title: s.step?.text ?? "Thinking", share: share(p),
+      first: p ? amount(p) : s.step?.asksUser ? "Needs you" : "Now",
+      second: left(p, now) || (s.step ? `for ${span(now - s.step.since)}` : ""),
+      tone: s.step?.asksUser ? "asks" : undefined,
+    });
+  }
+  for (const h of s.helpers) out.push({ id: h.id, title: h.title, first: "Helper", second: h.doing ?? "" });
+  // Work with an end first, servers last.
+  const jobs = [...s.jobs].sort((a, b) => rank(a) - rank(b) || a.started - b.started);
+  return out.concat(jobs.map((j) => jobRow(j, now)));
+}
+const rank = (j: Job) => (j.ended ? 2 : j.progress ? 0 : j.port ? 3 : 1);
+
+export function screen(snap: Snapshot): Screen {
+  const groups = snap.sessions.map((s) => ({ id: s.id, name: s.name, rows: rows(s, snap.now) }));
+  return { groups: groups.filter((g) => g.rows.length), quiet: groups.filter((g) => !g.rows.length).map((g) => g.name) };
+}
+
+export function statusBar(snap: Snapshot): { text: string; tip: string } {
+  const jobs = snap.sessions.flatMap((s) => s.jobs).filter((j) => !j.ended && !j.port);
+  const measured = jobs.find((j) => j.progress);
+  if (measured) {
+    const time = left(measured.progress, snap.now, false);
+    return { text: `Claude: ${amount(measured.progress!)}${time ? `, ${time}` : ""}`, tip: measured.title };
+  }
+  const asks = snap.sessions.find((s) => s.busy && s.step?.asksUser);
+  if (asks) return { text: "Claude: needs you", tip: asks.name };
+  if (jobs.length) return { text: `Claude: ${jobs.length} ${jobs.length === 1 ? "job" : "jobs"} running`, tip: jobs.map((j) => j.title).join("\n") };
+  const busy = snap.sessions.filter((s) => s.busy);
+  if (busy.length) return { text: "Claude: working", tip: busy.map((s) => `${s.name}: ${s.step?.text ?? "Thinking"}`).join("\n") };
+  return { text: "Claude: idle", tip: "Nothing is running" };
+}

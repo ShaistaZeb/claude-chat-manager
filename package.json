@@ -1,0 +1,40 @@
+{
+  "name": "claude-progress",
+  "displayName": "Claude Progress",
+  "description": "See what every Claude Code chat is doing, including background jobs that keep running after Claude has replied.",
+  "version": "0.1.0",
+  "publisher": "zeb",
+  "license": "MIT",
+  "private": true,
+  "engines": { "vscode": "^1.93.0" },
+  "categories": ["Other"],
+  "extensionKind": ["ui", "workspace"],
+  "main": "./out/extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "claudeProgress.show", "title": "Show", "category": "Claude Progress" }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        { "id": "claudeProgress", "title": "Claude Progress", "icon": "media/icon.svg" }
+      ]
+    },
+    "views": {
+      "claudeProgress": [
+        { "id": "claudeProgress.view", "name": "Claude Progress", "type": "webview", "icon": "media/icon.svg" }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "test": "npm run compile && node --test test/*.test.js",
+    "look": "npm run compile && node test/look.js",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.93.0",
+    "typescript": "^5.4.0"
+  }
+}
