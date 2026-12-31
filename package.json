@@ -1,33 +1,599 @@
 {
-  "name": "claude-progress",
-  "displayName": "Claude Progress",
-  "description": "See what every Claude Code chat is doing, including background jobs that keep running after Claude has replied.",
-  "version": "0.1.1",
+  "name": "kettle",
+  "displayName": "Kettle",
+  "description": "Keeps an eye on your Claude Code chats: shows how far they are, calls you when they need you, and clears up after them.",
+  "version": "0.2.0",
   "publisher": "zeb",
   "license": "MIT",
   "private": true,
-  "engines": { "vscode": "^1.93.0" },
-  "categories": ["Other"],
-  "extensionKind": ["ui", "workspace"],
+  "engines": {
+    "vscode": "^1.93.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "extensionKind": [
+    "ui",
+    "workspace"
+  ],
   "main": "./out/extension.js",
-  "activationEvents": ["onStartupFinished"],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "contributes": {
     "commands": [
-      { "command": "claudeProgress.show", "title": "Show", "category": "Claude Progress" }
+      {
+        "command": "kettle.show",
+        "title": "Show Progress",
+        "category": "Kettle"
+      },
+      {
+        "command": "kettle.soundOff",
+        "title": "Turn Sounds Off",
+        "category": "Kettle",
+        "icon": "$(unmute)"
+      },
+      {
+        "command": "kettle.soundOn",
+        "title": "Turn Sounds On",
+        "category": "Kettle",
+        "icon": "$(mute)"
+      },
+      {
+        "command": "kettle.cleanUp",
+        "title": "Clean Up Leftovers",
+        "category": "Kettle",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "kettle.add",
+        "title": "Add Skills and Plugins",
+        "category": "Kettle",
+        "icon": "$(extensions)"
+      }
     ],
     "viewsContainers": {
       "activitybar": [
-        { "id": "claudeProgress", "title": "Claude Progress", "icon": "media/icon.svg" }
+        {
+          "id": "kettle",
+          "title": "Kettle",
+          "icon": "media/icon.svg"
+        }
       ]
     },
     "views": {
-      "claudeProgress": [
-        { "id": "claudeProgress.view", "name": "Claude Progress", "type": "webview", "icon": "media/icon.svg" }
+      "kettle": [
+        {
+          "id": "kettle.view",
+          "name": "Kettle",
+          "type": "webview",
+          "icon": "media/icon.svg"
+        }
       ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "kettle.add",
+          "when": "view == kettle.view",
+          "group": "navigation@1"
+        },
+        {
+          "command": "kettle.cleanUp",
+          "when": "view == kettle.view",
+          "group": "navigation@2"
+        },
+        {
+          "command": "kettle.soundOff",
+          "when": "view == kettle.view && config.kettle.sound != off",
+          "group": "navigation@3"
+        },
+        {
+          "command": "kettle.soundOn",
+          "when": "view == kettle.view && config.kettle.sound == off",
+          "group": "navigation@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "kettle.soundOff",
+          "when": "config.kettle.sound != off"
+        },
+        {
+          "command": "kettle.soundOn",
+          "when": "config.kettle.sound == off"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Kettle",
+      "properties": {
+        "kettle.sound": {
+          "type": "string",
+          "default": "all",
+          "enum": [
+            "all",
+            "needsYou",
+            "off"
+          ],
+          "enumItemLabels": [
+            "When Claude needs you or finishes",
+            "Only when Claude needs you",
+            "Off"
+          ],
+          "description": "When to make a sound. It stays quiet while VS Code is the app in front."
+        },
+        "kettle.volume": {
+          "type": "number",
+          "default": 0.6,
+          "minimum": 0.1,
+          "maximum": 1,
+          "description": "How loud the sounds are."
+        }
+      }
+    },
+    "icons": {
+      "kettle-bar-00": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E000"
+        }
+      },
+      "kettle-bar-01": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E001"
+        }
+      },
+      "kettle-bar-02": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E002"
+        }
+      },
+      "kettle-bar-03": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E003"
+        }
+      },
+      "kettle-bar-04": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E004"
+        }
+      },
+      "kettle-bar-05": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E005"
+        }
+      },
+      "kettle-bar-06": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E006"
+        }
+      },
+      "kettle-bar-07": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E007"
+        }
+      },
+      "kettle-bar-08": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E008"
+        }
+      },
+      "kettle-bar-09": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E009"
+        }
+      },
+      "kettle-bar-10": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E00A"
+        }
+      },
+      "kettle-bar-11": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E00B"
+        }
+      },
+      "kettle-bar-12": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E00C"
+        }
+      },
+      "kettle-bar-13": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E00D"
+        }
+      },
+      "kettle-bar-14": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E00E"
+        }
+      },
+      "kettle-bar-15": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E00F"
+        }
+      },
+      "kettle-bar-16": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E010"
+        }
+      },
+      "kettle-bar-17": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E011"
+        }
+      },
+      "kettle-bar-18": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E012"
+        }
+      },
+      "kettle-bar-19": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E013"
+        }
+      },
+      "kettle-bar-20": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E014"
+        }
+      },
+      "kettle-bar-21": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E015"
+        }
+      },
+      "kettle-bar-22": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E016"
+        }
+      },
+      "kettle-bar-23": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E017"
+        }
+      },
+      "kettle-bar-24": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E018"
+        }
+      },
+      "kettle-bar-25": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E019"
+        }
+      },
+      "kettle-bar-26": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E01A"
+        }
+      },
+      "kettle-bar-27": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E01B"
+        }
+      },
+      "kettle-bar-28": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E01C"
+        }
+      },
+      "kettle-bar-29": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E01D"
+        }
+      },
+      "kettle-bar-30": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E01E"
+        }
+      },
+      "kettle-bar-31": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E01F"
+        }
+      },
+      "kettle-bar-32": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E020"
+        }
+      },
+      "kettle-bar-33": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E021"
+        }
+      },
+      "kettle-bar-34": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E022"
+        }
+      },
+      "kettle-bar-35": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E023"
+        }
+      },
+      "kettle-bar-36": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E024"
+        }
+      },
+      "kettle-bar-37": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E025"
+        }
+      },
+      "kettle-bar-38": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E026"
+        }
+      },
+      "kettle-bar-39": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E027"
+        }
+      },
+      "kettle-bar-40": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E028"
+        }
+      },
+      "kettle-run-00": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E100"
+        }
+      },
+      "kettle-run-01": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E101"
+        }
+      },
+      "kettle-run-02": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E102"
+        }
+      },
+      "kettle-run-03": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E103"
+        }
+      },
+      "kettle-run-04": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E104"
+        }
+      },
+      "kettle-run-05": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E105"
+        }
+      },
+      "kettle-run-06": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E106"
+        }
+      },
+      "kettle-run-07": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E107"
+        }
+      },
+      "kettle-run-08": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E108"
+        }
+      },
+      "kettle-run-09": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E109"
+        }
+      },
+      "kettle-run-10": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E10A"
+        }
+      },
+      "kettle-run-11": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E10B"
+        }
+      },
+      "kettle-run-12": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E10C"
+        }
+      },
+      "kettle-run-13": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E10D"
+        }
+      },
+      "kettle-run-14": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E10E"
+        }
+      },
+      "kettle-run-15": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E10F"
+        }
+      },
+      "kettle-run-16": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E110"
+        }
+      },
+      "kettle-run-17": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E111"
+        }
+      },
+      "kettle-run-18": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E112"
+        }
+      },
+      "kettle-run-19": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E113"
+        }
+      },
+      "kettle-run-20": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E114"
+        }
+      },
+      "kettle-run-21": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E115"
+        }
+      },
+      "kettle-run-22": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E116"
+        }
+      },
+      "kettle-run-23": {
+        "description": "Kettle loader",
+        "default": {
+          "fontPath": "./media/loader.woff",
+          "fontCharacter": "\\E117"
+        }
+      }
     }
   },
   "capabilities": {
-    "untrustedWorkspaces": { "supported": true },
+    "untrustedWorkspaces": {
+      "supported": true
+    },
     "virtualWorkspaces": true
   },
   "scripts": {

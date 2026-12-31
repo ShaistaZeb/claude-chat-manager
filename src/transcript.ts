@@ -72,7 +72,6 @@ function lineWith(buf: Buffer, needle: string): any {
 export interface Step {
   text: string;
   since: number;
-  asksUser: boolean;
 }
 
 /** What Claude is doing right now: the last tool it called that has not come back yet. */
@@ -87,6 +86,8 @@ export async function currentStep(file: string): Promise<Step | undefined> {
 export function stepFrom(text: string): Step | undefined {
   const lines = text.split("\n");
   const back = new Set<string>();
+  // Tools called together are separate lines of one message, and the first still open is the one running.
+  let open: { step: Step; message: string } | undefined;
   for (let i = lines.length - 1; i >= 0; i--) {
     if (!lines[i].startsWith("{")) continue;
     let d: any;
@@ -100,21 +101,22 @@ export function stepFrom(text: string): Step | undefined {
     if (d.type === "user") {
       const results = Array.isArray(content) ? content.filter((b: any) => b.type === "tool_result") : [];
       results.forEach((b: any) => back.add(b.tool_use_id));
-      if (!results.length) return { text: "Thinking", since, asksUser: false };
+      if (!results.length) return open?.step ?? { text: "Thinking", since };
     }
     if (d.type === "assistant" && Array.isArray(content)) {
-      const open = content.filter((b: any) => b.type === "tool_use" && !back.has(b.id)).pop();
-      if (open) return { text: say(open.name, open.input ?? {}), since, asksUser: open.name === "AskUserQuestion" };
-      if (content.some((b: any) => b.type === "tool_use" || b.type === "text")) return { text: "Thinking", since, asksUser: false };
+      if (open && d.message.id !== open.message) return open.step;
+      const first = content.find((b: any) => b.type === "tool_use" && !back.has(b.id));
+      if (first) open = { step: { text: say(first.name, first.input ?? {}), since }, message: d.message.id };
+      else if (!open && content.some((b: any) => b.type === "tool_use" || b.type === "text")) return { text: "Thinking", since };
     }
   }
-  return undefined;
+  return open?.step;
 }
 
 export function say(tool: string, input: any): string {
   const file = path.basename(input.file_path ?? input.notebook_path ?? "") || "a file";
   switch (tool) {
-    case "AskUserQuestion": return "Waiting for your answer";
+    case "AskUserQuestion": return input.questions?.[0]?.question ?? "Asking you a question";
     case "Read": return `Reading ${file}`;
     case "Write": return `Writing ${file}`;
     case "Edit":

@@ -57,12 +57,13 @@ function jobRow(j: Job, now: number): Row {
 function rows(s: Session, now: number): Row[] {
   const out: Row[] = [];
   if (s.busy) {
-    const p = s.stepProgress;
+    const p = s.waiting ? undefined : s.stepProgress;
+    const ask = /permission/.test(s.waiting ?? "") ? "Needs your yes or no" : "Needs your answer";
     out.push({
       id: "step", title: s.step?.text ?? "Thinking", share: share(p),
-      first: p ? amount(p) : s.step?.asksUser ? "Needs you" : "Now",
+      first: p ? amount(p) : s.waiting ? ask : "Now",
       second: left(p, now) || (s.step ? `for ${span(now - s.step.since)}` : ""),
-      tone: s.step?.asksUser ? "asks" : undefined,
+      tone: s.waiting ? "asks" : undefined,
     });
   }
   for (const h of s.helpers) out.push({ id: h.id, title: h.title, first: "Helper", second: h.doing ?? "" });
@@ -77,17 +78,25 @@ export function screen(snap: Snapshot): Screen {
   return { groups: groups.filter((g) => g.rows.length), quiet: groups.filter((g) => !g.rows.length).map((g) => g.name) };
 }
 
-export function statusBar(snap: Snapshot): { text: string; tip: string } {
+export interface Bar {
+  text: string;
+  tip: string;
+  /** How full the loader is, or "moving" when there is work without a count. */
+  loader?: number | "moving";
+  asks?: boolean;
+}
+
+export function statusBar(snap: Snapshot): Bar {
+  const asks = snap.sessions.filter((s) => s.waiting);
+  if (asks.length) return { text: "Claude needs you", tip: asks.map((s) => s.name).join("\n"), asks: true };
   const jobs = snap.sessions.flatMap((s) => s.jobs).filter((j) => !j.ended && !j.port);
-  const measured = jobs.find((j) => j.progress);
+  const steps = snap.sessions.filter((s) => s.busy).map((s) => ({ title: `${s.name}: ${s.step?.text ?? "Thinking"}`, progress: s.stepProgress }));
+  const tip = [...jobs, ...steps].map((w) => w.title).join("\n");
+  const measured = [...jobs, ...steps].find((w) => share(w.progress) !== undefined);
   if (measured) {
-    const time = left(measured.progress, snap.now, false);
-    return { text: `Claude: ${amount(measured.progress!)}${time ? `, ${time}` : ""}`, tip: measured.title };
+    const p = measured.progress!;
+    return { loader: share(p), text: [`${Math.floor(share(p)! * 100)}%`, left(p, snap.now)].filter(Boolean).join(", "), tip };
   }
-  const asks = snap.sessions.find((s) => s.busy && s.step?.asksUser);
-  if (asks) return { text: "Claude: needs you", tip: asks.name };
-  if (jobs.length) return { text: `Claude: ${jobs.length} ${jobs.length === 1 ? "job" : "jobs"} running`, tip: jobs.map((j) => j.title).join("\n") };
-  const busy = snap.sessions.filter((s) => s.busy);
-  if (busy.length) return { text: "Claude: working", tip: busy.map((s) => `${s.name}: ${s.step?.text ?? "Thinking"}`).join("\n") };
-  return { text: "Claude: idle", tip: "Nothing is running" };
+  if (steps.length || jobs.length) return { loader: "moving", text: steps.length ? "Claude is working" : jobs.length === 1 ? "1 job running" : `${jobs.length} jobs running`, tip };
+  return { text: "Claude is idle", tip: "Nothing is running" };
 }

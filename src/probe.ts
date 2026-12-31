@@ -25,6 +25,8 @@ export interface Session {
   id: string;
   name: string;
   busy: boolean;
+  /** Stopped until the person answers: "permission prompt" and the like. */
+  waiting?: string;
   step?: Step;
   stepProgress?: Progress;
   jobs: Job[];
@@ -35,7 +37,7 @@ export interface Snapshot {
   sessions: Session[];
 }
 
-interface Proc {
+export interface Proc {
   pid: number;
   ppid: number;
   started: number;
@@ -46,7 +48,7 @@ interface Open {
   port?: number;
 }
 
-const HOME = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");
+export const HOME = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");
 const TASK = /\/tasks\/([\w-]+)\.output$/;
 const KEEP_ENDED = 10 * 60_000;
 
@@ -62,7 +64,7 @@ export function age(etime: string): number {
   return m ? (((+(m[1] ?? 0) * 24 + +(m[2] ?? 0)) * 60 + +m[3]) * 60 + +m[4]) * 1000 : 0;
 }
 
-async function processes(now: number): Promise<Map<number, Proc>> {
+export async function processes(now: number): Promise<Map<number, Proc>> {
   const all = new Map<number, Proc>();
   for (const line of (await run("ps", ["-axww", "-o", "pid=,ppid=,etime=,command="])).split("\n")) {
     const m = line.match(/^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/);
@@ -102,6 +104,37 @@ async function openFiles(pids: number[]): Promise<Map<number, Open>> {
   return found;
 }
 
+export interface Chat {
+  pid: number;
+  sessionId: string;
+  name?: string;
+  cwd?: string;
+  status?: string;
+  waitingFor?: string;
+  statusUpdatedAt?: number;
+  startedAt?: number;
+}
+
+/** The open chats, from the small status files Claude Code keeps. */
+export function chats(): Chat[] {
+  const dir = path.join(HOME, "sessions");
+  let names: string[] = [];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+  return names.filter((n) => n.endsWith(".json")).flatMap((n) => {
+    try {
+      const s = JSON.parse(fs.readFileSync(path.join(dir, n), "utf8"));
+      process.kill(s.pid, 0);
+      return s.sessionId ? [s] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
 export class Probe {
   private info = new Map<string, JobInfo>();
   private looked = new Set<string>();
@@ -118,7 +151,7 @@ export class Probe {
     for (const p of procs.values()) kids.set(p.ppid, [...(kids.get(p.ppid) ?? []), p.pid]);
     const below = (pid: number): number[] => (kids.get(pid) ?? []).flatMap((k) => [k, ...below(k)]);
 
-    const live = this.sessionFiles().filter((s) => /claude/i.test(procs.get(s.pid)?.command ?? ""));
+    const live = chats().filter((s) => /claude/i.test(procs.get(s.pid)?.command ?? ""));
     const trees = new Map(live.map((s) => [s.pid, below(s.pid)]));
     const open = await openFiles([...new Set([...trees.values()].flat())]);
 
@@ -127,7 +160,7 @@ export class Probe {
     const sessions: Session[] = [];
     for (const s of live) {
       const file = this.transcript(s.sessionId);
-      const session: Session = { id: s.sessionId, name: s.name || path.basename(s.cwd ?? "") || "Claude", busy: s.status === "busy", jobs: [], helpers: [] };
+      const session: Session = { id: s.sessionId, name: s.name || path.basename(s.cwd ?? "") || "Claude", busy: s.status === "busy" || s.status === "waiting", waiting: s.status === "waiting" ? s.waitingFor || "answer" : undefined, jobs: [], helpers: [] };
       if (file && session.busy) session.step = await this.step(file);
 
       const byTask = new Map<string, number[]>();
@@ -184,24 +217,6 @@ export class Probe {
   private outputs = new Map<string, string>();
   private outputOf(was: { job: Job }) {
     return this.outputs.get(was.job.id) ?? was.job.log;
-  }
-
-  private sessionFiles(): any[] {
-    const dir = path.join(HOME, "sessions");
-    let names: string[] = [];
-    try {
-      names = fs.readdirSync(dir);
-    } catch {
-      return [];
-    }
-    return names.filter((n) => n.endsWith(".json")).flatMap((n) => {
-      try {
-        const s = JSON.parse(fs.readFileSync(path.join(dir, n), "utf8"));
-        return s.pid && s.sessionId ? [s] : [];
-      } catch {
-        return [];
-      }
-    });
   }
 
   private transcript(id: string): string | undefined {

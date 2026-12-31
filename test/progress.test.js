@@ -65,7 +65,14 @@ test("says what Claude is doing", () => {
   const edit = line("assistant", [{ type: "tool_use", id: "1", name: "Edit", input: { file_path: "/a/b.ts" } }]);
   assert.equal(stepFrom(edit).text, "Editing b.ts");
   assert.equal(stepFrom(edit + "\n" + line("user", [{ type: "tool_result", tool_use_id: "1" }])).text, "Thinking");
-  assert.equal(stepFrom(line("assistant", [{ type: "tool_use", id: "2", name: "AskUserQuestion", input: {} }])).asksUser, true);
+});
+
+test("names the tool that is running when several were called together", () => {
+  const line = (type, id, content) => JSON.stringify({ type, timestamp: "2026-01-01T00:00:00Z", message: { id, content } });
+  const use = (id, description) => line("assistant", "m1", [{ type: "tool_use", id, name: "Bash", input: { description } }]);
+  const calls = [use("1", "Run the tests"), use("2", "List the files")].join("\n");
+  assert.equal(stepFrom(calls).text, "Run the tests");
+  assert.equal(stepFrom(calls + "\n" + line("user", undefined, [{ type: "tool_result", tool_use_id: "1" }])).text, "List the files");
 });
 
 test("reads times", () => {
