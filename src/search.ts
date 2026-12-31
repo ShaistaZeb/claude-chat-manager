@@ -47,6 +47,63 @@ const temp = [slash(os.tmpdir()), "/tmp", "/private/tmp", "/var/folders", "/priv
 const errand = (c: Read) =>
   c.script || !c.cwd || temp.some((t) => slash(c.cwd).startsWith(t + "/")) || /\/\.(?!claude\/worktrees\/)[^/]+\/[^/]+\//.test(slash(c.cwd));
 
+const blank = (file: string): Read => ({ id: path.basename(file, ".jsonl"), file, title: "", cwd: "", last: 0, said: [], offset: 0, script: false, named: false });
+
+/** The files Claude Code keeps chats in. */
+async function saved(root: string): Promise<string[]> {
+  const files: string[] = [];
+  for (const dir of await fs.promises.readdir(root).catch(() => [])) {
+    for (const n of await fs.promises.readdir(path.join(root, dir)).catch(() => [])) if (n.endsWith(".jsonl")) files.push(path.join(root, dir, n));
+  }
+  return files;
+}
+
+export type Closed = Pick<Chat, "id" | "title" | "cwd" | "last">;
+
+/** The chats that were closed last. A chat can be a gigabyte, so only the start and the end of each are read, and once. */
+export class Recent {
+  private seen = new Map<string, { stamp: string; chat?: Closed }>();
+  constructor(private root: string, private most = 20, private ends = 256 << 10) {}
+
+  async look(open: Set<string>): Promise<Closed[]> {
+    const files = await Promise.all((await saved(this.root)).filter((f) => !open.has(path.basename(f, ".jsonl"))).map(async (file) => {
+      const s = await fs.promises.stat(file).catch(() => undefined);
+      return { file, size: s?.size ?? 0, at: s?.mtimeMs ?? 0 };
+    }));
+    let out: Closed[] = [];
+    for (const { file, size, at } of files.filter((f) => f.size).sort((a, b) => b.at - a.at)) {
+      // A file can be touched after its last message, never before it. So once enough are newer than this file, the rest are older too.
+      if (out.length === this.most && out[this.most - 1].last > at) break;
+      const stamp = `${size} ${at}`;
+      let known = this.seen.get(file);
+      if (known?.stamp !== stamp) this.seen.set(file, (known = { stamp, chat: await this.glance(file, size).catch(() => undefined) }));
+      if (known.chat) out = [...out, known.chat].sort((a, b) => b.last - a.last).slice(0, this.most);
+    }
+    return out;
+  }
+
+  private async glance(file: string, size: number): Promise<Closed | undefined> {
+    const c = blank(file);
+    const h = await fs.promises.open(file, "r");
+    try {
+      for (const from of size > this.ends * 2 ? [0, size - this.ends] : [0]) {
+        const buf = Buffer.alloc(size > this.ends * 2 ? this.ends : size);
+        const { bytesRead } = await h.read(buf, 0, buf.length, from);
+        // A line cut in half does not parse, and is passed over.
+        for (let at = 0, nl; at < bytesRead; at = nl + 1) {
+          nl = buf.indexOf(10, at);
+          if (nl < 0) nl = bytesRead;
+          line(c, buf.subarray(at, nl));
+        }
+        if (c.script || (c.cwd && errand(c))) return undefined;
+      }
+    } finally {
+      await h.close();
+    }
+    return errand(c) || !c.title || !c.last ? undefined : { id: c.id, title: c.title, cwd: c.cwd, last: c.last };
+  }
+}
+
 export class Library {
   private chats = new Map<string, Read>();
   private words?: Set<string>;
@@ -56,12 +113,7 @@ export class Library {
   vocabulary = () => (this.words ??= vocabulary(this.all()));
 
   async refresh(): Promise<number> {
-    const files = new Set<string>();
-    for (const dir of await fs.promises.readdir(this.root).catch(() => [])) {
-      for (const n of await fs.promises.readdir(path.join(this.root, dir)).catch(() => [])) {
-        if (n.endsWith(".jsonl")) files.add(path.join(this.root, dir, n));
-      }
-    }
+    const files = new Set(await saved(this.root));
     for (const f of this.chats.keys()) if (!files.has(f) && this.chats.delete(f)) this.words = undefined;
     for (const f of files) await this.read(f).catch(() => undefined);
     return this.all().length;
@@ -75,7 +127,7 @@ export class Library {
     const { size } = await fs.promises.stat(file);
     let c = this.chats.get(file);
     if (!c || size < c.offset) {
-      c = { id: path.basename(file, ".jsonl"), file, title: "", cwd: "", last: 0, said: [], offset: 0, script: false, named: false };
+      c = blank(file);
       this.chats.set(file, c);
     }
     if (size === c.offset) return;

@@ -1,124 +1,112 @@
-import * as fs from "fs";
+import { mkdir, readFile, rename, writeFile } from "fs/promises";
 import * as path from "path";
+import { promisify } from "util";
+import { gunzip } from "zlib";
 import { near } from "./search";
 
-export const SITE = "skillsclaude.org";
-/** The list the site publishes for programs to read. Its pages are for people only. */
-const LIST = `https://${SITE}/sitemap/skills.xml`;
-/** The same kind of list from skills.sh, which also says whose repository each skill is in. */
-const AUTHORS = "https://www.skills.sh/sitemap.xml";
+/** A skill somebody shares on GitHub. */
+export interface Shared {
+  name: string;
+  /** Owner and name of the repository, and the folder it lies in there. */
+  repo: string;
+  dir: string;
+  /** Its open licence. Without one the text is its author's alone, so it is not shown here. */
+  licence?: string;
+  about?: string;
+}
+
+type Row = [name: string, repo: number, dir: string, licence: string, about: string];
+interface List {
+  made: string;
+  skills: Shared[];
+}
 const DAY = 86_400_000;
 
-type Get = (url: string) => Promise<Response>;
-export type Authors = Record<string, string[]>;
-export interface Source {
-  /** Owner and name of the repository on GitHub. */
-  repo: string;
-  /** The folder it lies in there. */
-  dir: string;
-  md: string;
+/** Reads a list, and refuses one that is not what it should be: it may come from the internet. */
+async function open(packed: Buffer): Promise<List> {
+  const { made, repos, skills } = JSON.parse(String(await promisify(gunzip)(packed, { maxOutputLength: 50_000_000 })));
+  const all = (skills as Row[]).map(([name, repo, dir, licence, about]) => ({ name: String(name), repo: String(repos[repo]), dir: String(dir), licence: licence ? String(licence) : undefined, about: about ? String(about) : undefined }));
+  if (!(Date.parse(made) > 0) || !all.length || !all.every((s) => /^[\w.-]+\/[\w.-]+$/.test(s.repo) && !s.dir.split("/").includes(".."))) throw new Error("This is not a list of skills.");
+  return { made, skills: all };
 }
 
-export const pageOf = (skill: string) => `https://${SITE}/skills/${encodeURIComponent(skill)}`;
-const places = (xml: string) => [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((m) => m[1]);
-
-/** The names in the site's list, in its own order: best known first. */
-export function names(xml: string): string[] {
-  return [...new Set(places(xml).flatMap((u) => /^https:\/\/[^/]+\/skills\/([a-z0-9][\w.-]*)$/i.exec(u)?.[1] ?? []))];
+/** Where the new list is put every night: a branch of the extension's own repository. */
+export function nightly(repository: unknown): string | undefined {
+  const url = typeof repository === "string" ? repository : (repository as { url?: string } | undefined)?.url;
+  const [, name] = /github\.com[/:]([\w.-]+\/[\w.-]+?)(\.git)?\/?$/.exec(url ?? "") ?? [];
+  return name && raw(name, "skills.json.gz", "list");
 }
 
-/** Which repositories have a skill of each name, best known first. */
-export function authors(xml: string): Authors {
-  const all = new Map<string, string[]>();
-  for (const u of places(xml)) {
-    const [, repo, skill] = /^https:\/\/[^/]+\/([\w.-]+\/[\w.-]+)\/([a-z0-9][\w.-]*)$/i.exec(u) ?? [];
-    if (!skill) continue;
-    const known = all.get(skill) ?? [];
-    if (known.length < 3) all.set(skill, [...known, repo]);
+/**
+ * Skills people share, best known first. A list comes with the extension, so there is always one. A newer one is fetched
+ * once a day, when somebody looks. What is searched for never leaves the computer.
+ */
+export class Skills {
+  private list?: Promise<List>;
+  private fetching = false;
+  private next = 0;
+  private kept: string;
+  constructor(private own: string, folder: string, private url?: string, private ask: (url: string, how?: RequestInit) => Promise<Response> = (url, how) => fetch(url, { ...how, signal: AbortSignal.timeout(30_000) })) {
+    this.kept = path.join(folder, "list.json.gz");
   }
-  return Object.fromEntries(all);
-}
 
-/** A list from the internet, fetched at most once a day and kept in a file. */
-class Kept<T extends object> {
-  private last?: { at: number; list: T };
-  private fetching?: Promise<T>;
-  constructor(private file: string, private fetched: () => Promise<T>) {}
+  async all(): Promise<Shared[]> {
+    void this.renew();
+    return (await (this.list ??= this.newest())).skills;
+  }
 
-  get(): Promise<T> {
+  private async newest(): Promise<List> {
+    const own = await open(await readFile(this.own));
+    const kept = await readFile(this.kept).then(open).catch(() => undefined);
+    return kept && kept.made > own.made ? kept : own;
+  }
+
+  /** Fetches today's list, if there is a newer one. Without a connection the last one stays, and it tries again in an hour. */
+  async renew(now = Date.now()): Promise<void> {
+    if (!this.url || this.fetching || now < this.next) return;
+    this.fetching = true;
+    const note = `${this.kept}.txt`;
     try {
-      this.last ??= JSON.parse(fs.readFileSync(this.file, "utf8"));
+      const [at, tag] = (await readFile(note, "utf8").catch(() => "")).split("\n");
+      this.next = Number(at) + DAY;
+      if (now < this.next) return;
+      const r = await this.ask(this.url, tag ? { headers: { "if-none-match": tag } } : undefined);
+      if (!r.ok && r.status !== 304) throw new Error(`GitHub answered ${r.status}.`);
+      await mkdir(path.dirname(this.kept), { recursive: true });
+      if (r.ok) {
+        const packed = Buffer.from(await r.arrayBuffer());
+        await open(packed);
+        // Another window may be reading it.
+        await writeFile(`${this.kept}.${process.pid}`, packed);
+        await rename(`${this.kept}.${process.pid}`, this.kept);
+        this.list = this.newest();
+      }
+      await writeFile(note, `${now}\n${r.headers.get("etag") ?? tag ?? ""}`);
+      this.next = now + DAY;
     } catch {
-      // not fetched yet
+      this.next = now + 3_600_000;
+    } finally {
+      this.fetching = false;
     }
-    if (this.last?.list && Date.now() - this.last.at < DAY) return Promise.resolve(this.last.list);
-    return (this.fetching ??= this.fresh().finally(() => (this.fetching = undefined)));
   }
 
-  private async fresh(): Promise<T> {
-    try {
-      const list = await this.fetched();
-      if (!Object.keys(list).length) throw new Error("The list came back empty.");
-      this.last = { at: Date.now(), list };
-      fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      fs.writeFileSync(this.file, JSON.stringify(this.last));
-    } catch (e) {
-      // Yesterday's list is better than none.
-      if (!this.last?.list) throw e;
-    }
-    return this.last.list;
-  }
-}
-
-/** Every skill on the site. What is searched for never leaves the computer; only choosing one asks GitHub for it. */
-export class Catalogue {
-  private list: Kept<string[]>;
-  private authors: Kept<Authors>;
-
-  constructor(folder: string, private ask: Get = (url) => fetch(url, { signal: AbortSignal.timeout(20_000) })) {
-    this.list = new Kept(path.join(folder, "skills.json"), async () => names(await this.text(LIST)));
-    this.authors = new Kept(path.join(folder, "authors.json"), async () => {
-      const lists = places(await this.text(AUTHORS)).filter((u) => /\/sitemap-skills-\d+\.xml$/.test(u));
-      return authors((await Promise.all(lists.map((u) => this.text(u)))).join(""));
-    });
-  }
-
-  all = () => this.list.get();
-
-  /** What its author wrote about a skill. Nothing when nobody is known to have one of exactly this name. */
-  async source(skill: string): Promise<Source | undefined> {
-    const known = await this.authors.get();
-    for (const repo of Object.hasOwn(known, skill) ? known[skill] : []) {
-      const usual = await Promise.all([`skills/${skill}`, skill, `.claude/skills/${skill}`].map((dir) => this.at(repo, dir)));
-      const found = usual.find(Boolean) ?? (await this.lookFor(repo, skill));
-      if (found) return found;
-    }
-    return undefined;
-  }
-
-  private async text(url: string): Promise<string> {
-    const r = await this.ask(url);
-    if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}.`);
+  /** What its author wrote, as it is on GitHub now. */
+  async text(s: Shared): Promise<string> {
+    if (!s.licence) throw new Error(`${s.name} has no open licence.`);
+    const r = await this.ask(raw(s.repo, inDir(s, "SKILL.md")));
+    if (!r.ok) throw new Error(`GitHub answered ${r.status}.`);
     return r.text();
   }
-
-  private at = (repo: string, dir: string): Promise<Source | undefined> =>
-    this.text(raw(repo, `${dir}/SKILL.md`)).then((md) => ({ repo, dir, md }), () => undefined);
-
-  /** Some keep their skills deeper down. */
-  private async lookFor(repo: string, skill: string): Promise<Source | undefined> {
-    try {
-      const { tree } = JSON.parse(await this.text(`https://api.github.com/repos/${repo}/git/trees/HEAD?recursive=1`));
-      const file = (tree as { path: string }[]).map((f) => f.path).find((f) => f.endsWith(`/${skill}/SKILL.md`));
-      return file ? await this.at(repo, path.posix.dirname(file)) : undefined;
-    } catch {
-      return undefined;
-    }
-  }
 }
 
+/** A file that lies with a skill. */
+export const inDir = (s: Shared, file: string) => (s.dir === "." ? file : `${s.dir}/${file}`);
+
+/** The skill's own place on GitHub. */
+export const placeOf = (s: Shared) => `https://github.com/${s.repo}${s.dir === "." ? "" : `/tree/HEAD/${s.dir.split("/").map(encodeURIComponent).join("/")}`}`;
+
 /** A file in a repository, as it is now. */
-export const raw = (repo: string, file: string) => `https://raw.githubusercontent.com/${repo}/HEAD/${file.split("/").map(encodeURIComponent).join("/")}`;
+export const raw = (repo: string, file: string, branch = "HEAD") => `https://raw.githubusercontent.com/${repo}/${branch}/${file.split("/").map(encodeURIComponent).join("/")}`;
 
 const parts = (s: string) => s.toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean);
 

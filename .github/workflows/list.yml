@@ -1,0 +1,35 @@
+# Makes the list of skills again every night and puts it on the branch `list`, where people's editors fetch it.
+# Only that branch is written to, and always as one commit, so the repository does not grow.
+name: Skills list
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: skills-list
+jobs:
+  list:
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: list
+          path: list
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/skills.js
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - working-directory: list
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan today
+          git add skills.json.gz seen.json.gz
+          git commit -m "Skills list of $(date -u +%F)"
+          git push --force origin today:list

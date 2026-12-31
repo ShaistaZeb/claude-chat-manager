@@ -1,5 +1,7 @@
+import * as path from "path";
 import type { Job, Session, Snapshot } from "./probe";
 import type { Progress } from "./progress";
+import type { Closed } from "./search";
 
 export function span(ms: number): string {
   const min = Math.round(ms / 60_000);
@@ -47,10 +49,13 @@ export interface Chat {
   /** Pressing it can open the chat. One running in a terminal is already where the person put it. */
   opens: boolean;
   rows: Row[];
+  /** For a closed chat: how long ago it was last used, and in which folder. */
+  when?: string;
+  folder?: string;
 }
 /** One section of the panel. */
 export interface Group {
-  id: "asks" | "running" | "finished" | "idle";
+  id: "asks" | "running" | "finished" | "idle" | "recent";
   name: string;
   chats: Chat[];
 }
@@ -98,9 +103,11 @@ function group(s: Session): Group["id"] {
   return s.jobs.length ? "finished" : "idle";
 }
 
-export function screen(snap: Snapshot): Screen {
+export function screen(snap: Snapshot, closed: Closed[] = []): Screen {
   const of = (id: Group["id"]) => snap.sessions.filter((s) => group(s) === id).map((s) => ({ id: s.id, name: s.name, opens: s.tab, rows: rows(s, snap.now) }));
-  return { groups: GROUPS.map(([id, name]) => ({ id, name, chats: of(id) })).filter((g) => g.chats.length) };
+  const recent = closed.map((c) => ({ id: c.id, name: c.title, opens: true, rows: [], when: ago(snap.now - c.last), folder: path.basename(c.cwd) }));
+  const groups: Group[] = [...GROUPS.map(([id, name]) => ({ id, name, chats: of(id) })), { id: "recent", name: "Recent", chats: recent }];
+  return { groups: groups.filter((g) => g.chats.length) };
 }
 
 export interface Bar {

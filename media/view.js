@@ -50,7 +50,7 @@ function section(g) {
       fold();
     };
     fold();
-    return { root, count, inside, stays: ["added", "yours", "site"].includes(g.id) };
+    return { root, count, inside, stays: ["added", "yours", "shared"].includes(g.id) };
   });
 }
 
@@ -71,13 +71,17 @@ function chat(c) {
 
 /** A chat's name. It is a button only when pressing it can open the chat. */
 function name(c) {
-  const root = keep(`name/${c.id}/${c.opens}`, () => {
+  const root = keep(`name/${c.id}/${c.opens}/${Boolean(c.when)}`, () => {
     const root = el(c.opens ? "button" : "div", "name");
     if (c.opens) root.onclick = () => vscode.postMessage({ chat: c.id });
     return { root };
   }).root;
-  put(root, c.name);
-  root.title = c.name;
+  if (c.when) {
+    if (!root.children.length) root.append(el("span", "cut"), el("span", "when"));
+    put(root.children[0], c.name);
+    put(root.children[1], c.when);
+  } else put(root, c.name);
+  root.title = c.folder ? `${c.name}\n${c.folder}` : c.name;
   return root;
 }
 

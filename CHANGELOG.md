@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0
+
+- Recent: the last 20 chats you closed, below the open ones. Click one to carry on with it
+- The Skills tab has its own list, made from GitHub, in place of skillsclaude.org, and gets a new one every day. Searching works without the internet and also looks at what each skill does
+- Each skill's page names its author and licence. A skill without an open licence is listed by name, with a link
+- Credits in the README
+
 ## 1.5.2
 
 - Thinner white outline on the icon, now around the progress bar too

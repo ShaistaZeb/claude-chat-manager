@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import type { Finder, Place } from "./find";
 import type { Snapshot } from "./probe";
 import type { Shelf } from "./shelf";
+import type { Closed } from "./search";
 import { screen } from "./words";
 
 type Tab = "chats" | "skills";
@@ -22,6 +23,7 @@ interface Heard {
 export class Panel implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
   private last?: Snapshot;
+  private closed: Closed[] = [];
   private found: Place[] = [];
   private focusNext?: Tab;
   /** Where the person was, put back when a hidden panel is shown again. */
@@ -34,9 +36,9 @@ export class Panel implements vscode.WebviewViewProvider {
     return this.view?.visible ?? false;
   }
 
-  show(snap: Snapshot) {
-    this.last = snap;
-    if (this.visible) this.send(screen(snap));
+  show(snap: Snapshot, closed = this.closed) {
+    [this.last, this.closed] = [snap, closed];
+    if (this.visible) this.send(screen(snap, closed));
   }
 
   /** Opens the panel with the cursor in the search box. */
@@ -86,7 +88,7 @@ export class Panel implements vscode.WebviewViewProvider {
     if (m.skill) await this.shelf.open(m.skill);
     // Only chats and logs we have shown can be opened, whatever the page asks for.
     if (m.chat) {
-      const chat = this.found.find((c) => c.id === m.chat) ?? this.last?.sessions.filter((s) => s.id === m.chat).map((s) => ({ id: s.id, title: s.name, cwd: s.cwd }))[0];
+      const chat = this.found.find((c) => c.id === m.chat) ?? this.last?.sessions.filter((s) => s.id === m.chat).map((s) => ({ id: s.id, title: s.name, cwd: s.cwd }))[0] ?? this.closed.find((c) => c.id === m.chat);
       if (chat) await this.finder.open(chat);
     }
     const log = m.open && this.last?.sessions.flatMap((s) => s.jobs).find((j) => j.id === m.open)?.log;

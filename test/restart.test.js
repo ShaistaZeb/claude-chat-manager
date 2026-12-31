@@ -4,7 +4,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { atRisk, Notes, offer, carryOn } = require("../out/restart");
-const { Library, search, near } = require("../out/search");
+const { Library, Recent, search, near } = require("../out/search");
 
 const { serves } = require("../out/probe");
 
@@ -136,4 +136,37 @@ test("sorts chats into sections, and leaves out the empty ones", () => {
   assert.deepEqual(groups.map((g) => [g.name, g.chats.map((c) => c.id)]), [["Needs you", ["asks"]], ["Running", ["both", "busy"]], ["Finished", ["over"]], ["Idle", ["idle"]]]);
   assert.deepEqual([groups[2].chats[0].rows[0].time, groups[2].chats[0].rows[0].note], ["just now", undefined], "the section already says finished");
   assert.deepEqual(screen(snap(chat())).groups.map((g) => g.id), ["idle"]);
+  const [, recent] = screen({ now: 7_200_000, sessions: [chat()] }, [{ id: "old", title: "Old one", cwd: "/Users/a/shop", last: 0 }]).groups;
+  assert.deepEqual([recent.name, recent.chats], ["Recent", [{ id: "old", name: "Old one", opens: true, rows: [], when: "2 hours ago", folder: "shop" }]]);
+});
+
+test("recent chats are the ones closed last, named from the ends of their files, without the errands of scripts", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "recent-"));
+  const at = (n) => new Date(Date.UTC(2027, 0, n)).toISOString();
+  const put = (id, day, { cwd = "/Users/a/shop", titles = [], fill = 0, ...more } = {}, touched = day) => {
+    const says = (type, text, d) => ({ type, cwd, timestamp: at(d), message: { role: type, content: text }, ...more });
+    const lines = [says("user", `first words of ${id}`, 1), ...Array.from({ length: fill }, () => ({ type: "user", message: { role: "user", content: [{ type: "tool_result", content: "x".repeat(900) }] } })), ...titles.map((t) => ({ type: "ai-title", aiTitle: t })), says("assistant", "Done", day)];
+    fs.mkdirSync(path.join(root, "p"), { recursive: true });
+    fs.writeFileSync(path.join(root, "p", `${id}.jsonl`), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+    fs.utimesSync(path.join(root, "p", `${id}.jsonl`), new Date(at(touched)), new Date(at(touched)));
+  };
+  try {
+    put("open", 9);
+    put("big", 8, { titles: ["Old name", "New name"], fill: 60 });
+    put("copied", 2, {}, 20); // a copy from another computer has a new date but old words
+    put("plain", 5);
+    put("script", 7, { entrypoint: "sdk-cli" });
+    put("temp", 7, { cwd: "/tmp/x" });
+    fs.writeFileSync(path.join(root, "p", "broken.jsonl"), "{not json\n");
+    fs.writeFileSync(path.join(root, "p", "empty.jsonl"), "");
+    const names = async (r) => (await r.look(new Set(["open"]))).map((c) => c.title);
+    assert.deepEqual(await names(new Recent(root, 20, 4 << 10)), ["New name", "first words of plain", "first words of copied"]);
+    const two = new Recent(root, 2, 4 << 10);
+    assert.deepEqual(await names(two), ["New name", "first words of plain"]);
+    put("plain", 10);
+    assert.deepEqual(await names(two), ["first words of plain", "New name"], "a chat used again moves up");
+    assert.deepEqual(await new Recent(path.join(root, "nowhere")).look(new Set()), []);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

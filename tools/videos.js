@@ -237,7 +237,7 @@ const scenes = {
       await w.inPanel("[data-tab=skills]"), await w.click(), await wait(2500);
       await w.inPanel("#q", 0.4), await w.click();
       await w.type("frontend design", await w.panel(), 70), await wait(900);
-      await w.inPanel("#in-site .hit", 0.4), await w.click(), await wait(4200);
+      await w.inPanel("#in-shared .hit", 0.4), await w.click(), await wait(4200);
       await w.inPanel("#q", 0.4), await w.click(), await (await w.panel()).run(`document.getElementById("active-frame").contentDocument.getElementById("q").select()`);
       await w.type("broken links", await w.panel(), 90), await wait(1200);
       await w.inPanel("#in-yours .hit", 0.4), await w.click(), await wait(2200);

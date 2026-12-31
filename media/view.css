@@ -77,6 +77,9 @@ button.name, .hit { cursor: pointer; }
 button.name:hover, .hit:hover { background: var(--hover); }
 .plain .name, .cut { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .card .name { overflow-wrap: anywhere; }
+.name:has(.when) { display: flex; align-items: baseline; gap: 0.8em; }
+.name .cut { flex: 1; min-width: 0; }
+.when { flex: none; font-size: var(--small); color: var(--quiet); font-variant-numeric: tabular-nums; }
 
 /* What a chat is doing, under a line below its name */
 .work { padding: 0.25em 0; border-top: 1px solid var(--line); font-size: var(--small); color: var(--quiet); }

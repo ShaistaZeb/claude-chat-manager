@@ -1,3 +1,4 @@
+import * as path from "path";
 import * as vscode from "vscode";
 import { Desk, Ring, watch } from "./calls";
 import { cleanUp } from "./dialogs";
@@ -8,9 +9,10 @@ import { pages } from "./page";
 import { Panel } from "./panel";
 import { Probe, Snapshot } from "./probe";
 import { Notes } from "./restart";
+import { Closed, Recent } from "./search";
 import { Shelf } from "./shelf";
-import { Catalogue } from "./skills";
-import { play, useHome } from "./system";
+import { nightly, Skills } from "./skills";
+import { claudeHome, play, useHome } from "./system";
 import { statusBar } from "./words";
 
 /** How long between looks: with the panel open and work going on, with work going on, and with nothing going on. */
@@ -27,7 +29,9 @@ export function activate(context: vscode.ExtensionContext) {
   const probe = new Probe(folders);
   const loader = new Loader();
   const finder = new Finder(context.globalStorageUri.fsPath);
-  const shelf = new Shelf(vscode.Uri.joinPath(context.extensionUri, "media"), new Catalogue(context.globalStorageUri.fsPath), () => panel.again());
+  const media = vscode.Uri.joinPath(context.extensionUri, "media");
+  const skills = new Skills(vscode.Uri.joinPath(media, "skills.json.gz").fsPath, context.globalStorageUri.fsPath, nightly(context.extension.packageJSON.repository));
+  const shelf = new Shelf(media, skills, () => panel.again());
   const panel: Panel = new Panel(context.extensionUri, finder, shelf, () => void tick());
   const look = () => probe.look().catch((e) => (log.error("Looking at the chats failed", e), last));
   const guard = new Guard(new Notes(vscode.Uri.joinPath(context.globalStorageUri, "jobs").fsPath), async () => {
@@ -35,6 +39,15 @@ export function activate(context: vscode.ExtensionContext) {
     if (last) guard.update(last);
     return last;
   }, log);
+
+  // Closed chats do not change by themselves, so they are looked at again only now and then, or when a chat opens or closes.
+  const recent = new Recent(path.join(claudeHome(), "projects"));
+  let shut: { key: string; at: number; chats: Closed[] } | undefined;
+  const closed = async (open: Set<string>) => {
+    const key = [...open].sort().join();
+    if (shut?.key !== key || Date.now() - shut.at > 30_000) shut = { key, at: Date.now(), chats: await recent.look(open) };
+    return shut.chats;
+  };
 
   let last: Snapshot | undefined;
   let timer: NodeJS.Timeout | undefined;
@@ -58,6 +71,7 @@ export function activate(context: vscode.ExtensionContext) {
         guard.update(last);
         loader.show(statusBar(last));
         panel.show(last);
+        if (panel.visible) panel.show(last, await closed(new Set(last.sessions.map((s) => s.id))));
       }
       await finder.grant();
       if (settled) await guard.offerCutOff();

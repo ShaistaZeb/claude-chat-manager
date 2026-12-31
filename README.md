@@ -14,13 +14,13 @@ A sound plays when Claude has a question or has finished, but not while you are 
 
 ![Searching old chats](docs/search.gif)
 
-Search everything you or Claude said. Spelling slips are fine.
+The last 20 chats you closed are under **Recent**. Click one to carry on with it. To find an older one, search for anything you or Claude said. Spelling slips are fine.
 
 ## Find skills
 
 ![Reading about a skill, then adding a plugin](docs/skills.gif)
 
-Open **Skills** to search your plugin marketplaces and [skillsclaude.org](https://skillsclaude.org). Click a skill to read about it. Plugins are added with one click. Skills from the site are added from their GitHub page.
+Open **Skills** to search your plugin marketplaces and thousands of skills people share on GitHub. The list is made again every night. Click a skill to read about it. Plugins are added with one click, and skills from GitHub are added from their own page there.
 
 ## Clean up
 
@@ -45,9 +45,15 @@ If a reload would stop Claude's work, you are asked first. If work was cut off a
 
 ## Good to know
 
-- **Private.** Your chats and searches stay on your computer. Only the Skills tab uses the internet.
+- **Private.** Your chats and searches stay on your computer. The internet is used only for skills: a new list from GitHub once a day, the text of the one you open, and adding a plugin.
 - **Quitting.** The system's own Quit, the window's close button and an editor update cannot be stopped to ask you first.
 - **Windows.** Test browsers left open are not found, and time left shows only when a job prints a count.
 - **Remote windows.** Install it there too. You get a message instead of a sound.
+
+## Credits
+
+Every skill belongs to its author, who is named on its page. The full text is shown only when its licence is an open one.
+
+The skills video shows `frontend-design` by Anthropic, from [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/frontend-design), under the Apache License 2.0. A copy of that licence comes with this extension.
 
 Not made or endorsed by Anthropic. Claude is a trademark of Anthropic.

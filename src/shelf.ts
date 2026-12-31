@@ -3,7 +3,7 @@ import * as path from "path";
 import * as vscode from "vscode";
 import { busy } from "./dialogs";
 import { change, inside, ownSkills, Plugin, plugins, program, readme, skill } from "./shop";
-import { best, Catalogue, fits, pageOf, raw, SITE } from "./skills";
+import { best, fits, inDir, placeOf, raw, Shared, Skills } from "./skills";
 
 const MOST = 50;
 
@@ -13,7 +13,7 @@ export interface Shelved {
   about?: string;
 }
 export interface Shelfful {
-  id: "added" | "yours" | "site";
+  id: "added" | "yours" | "shared";
   name: string;
   count: number;
   items: Shelved[];
@@ -28,7 +28,7 @@ interface Sheet {
   from: string;
   about: string;
   /** Buttons, each with what the person should know before pressing it. */
-  acts: { does: "change" | "code" | "site"; word: string; quiet?: boolean; note?: string }[];
+  acts: { does: "change" | "code"; word: string; quiet?: boolean; note?: string }[];
   has?: [string, string[]][];
   /** Markdown, and where its pictures lie. */
   text?: string;
@@ -44,7 +44,7 @@ export class Shelf {
   private page?: vscode.WebviewPanel;
   private shown?: Sheet;
 
-  constructor(private media: vscode.Uri, private site: Catalogue, private changed: () => void) {}
+  constructor(private media: vscode.Uri, private skills: Skills, private changed: () => void) {}
 
   dispose() {
     this.page?.dispose();
@@ -56,16 +56,14 @@ export class Shelf {
     const group = (id: Shelfful["id"], name: string, all: Shelved[]): Shelfful => (
       { id, name, count: all.length, items: all.slice(0, MOST), note: all.length > MOST ? `Type more to see the other ${(all.length - MOST).toLocaleString()}.` : undefined });
     const groups = [group("added", "Added", mine.filter((p) => p.added).map(row)), group("yours", "Your marketplaces", mine.filter((p) => !p.added).map(row))];
-    try {
-      groups.push(group("site", SITE, best(await this.site.all(), (n) => fits(query, n)).map((n) => ({ id: `site/${n}`, name: n }))));
-    } catch {
-      groups.push({ id: "site", name: SITE, count: 0, items: [], note: `${SITE} did not answer. Check the connection and try again.` });
-    }
+    const shared = best(await this.skills.all(), (x) => fits(query, x.name, x.about));
+    groups.push(group("shared", "GitHub", shared.map((x) => ({ id: idOf(x), name: x.name, about: x.about ?? `By ${x.repo.split("/")[0]}` }))));
     return groups.filter((g) => g.count || g.note);
   }
 
   async open(id: string) {
-    if (id.startsWith("site/")) return this.fromSite(id, id.slice(5));
+    const shared = id.startsWith("shared/") && (await this.skills.all()).find((x) => idOf(x) === id);
+    if (shared) return this.fromGitHub(id, shared);
     const p = [...plugins(), ...ownSkills()].find((x) => x.id === id);
     if (!p) return;
     await this.show({
@@ -89,28 +87,23 @@ export class Shelf {
     if (text) await this.show({ id: "guide", name: "How to use Claude Chats", from: "", about: "", acts: [], text: fs.readFileSync(text, "utf8").replace(/^# .*\n/, ""), dir });
   }
 
-  /** The site does not let programs read its pages, so the words come from the author's own repository. */
-  private async fromSite(id: string, name: string) {
-    const site = { does: "site", quiet: true } as const;
-    await this.show({ id, name, from: `On ${SITE}`, about: "Getting its description", acts: [] });
-    let missing = `No description could be found outside ${SITE}.`;
-    const found = await this.site.source(name).catch(() => {
-      missing = "Its description could not be fetched. Check the connection and choose it again.";
-      return undefined;
-    });
-    if (this.shown?.id !== id) return;
-    if (!found) return this.show({ id, name, from: `On ${SITE}`, about: missing, acts: [{ ...site, word: "Open its page", note: ADVERTS }] });
-    const { about, body } = skill(found.md);
-    await this.show({
+  /** Its author is named, and the text is shown only when its licence lets others pass it on. */
+  private async fromGitHub(id: string, x: Shared) {
+    const sheet: Sheet = {
       id,
-      name,
-      from: `From ${found.repo} on GitHub`,
-      about,
-      acts: [{ does: "code", word: "Open on GitHub" }, { ...site, word: `Open on ${SITE}`, note: ADVERTS }],
-      text: body,
-      pictures: (src) => raw(found.repo, path.posix.join(found.dir, src)),
-      code: `https://github.com/${found.repo}/tree/HEAD/${found.dir}`,
-    });
+      name: x.name,
+      from: `From ${x.repo} on GitHub${x.licence ? `, ${x.licence} licence` : ""}`,
+      about: x.about ?? "Its author gave it no open licence, so its text can only be read on GitHub.",
+      acts: [{ does: "code", word: "Open on GitHub", note: "Read it before you add it, and add only what you trust." }],
+      code: placeOf(x),
+    };
+    await this.show(sheet);
+    if (!x.licence) return;
+    const md = await this.skills.text(x).catch(() => undefined);
+    if (this.shown?.id !== id) return;
+    if (md === undefined) return this.show({ ...sheet, text: "The rest could not be fetched from GitHub. Check the connection and choose it again." });
+    const { about, body } = skill(md);
+    await this.show({ ...sheet, about: about || sheet.about, text: body, pictures: (src) => raw(x.repo, path.posix.normalize(inDir(x, src))) });
   }
 
   private async show(s: Sheet) {
@@ -154,7 +147,6 @@ ${s.has?.length ? `<dl>${s.has.map(([k, n]) => `<dt>${k}</dt><dd>${safe(n.join("
   private async act(does: unknown) {
     const s = this.shown;
     if (!s) return;
-    if (does === "site") return visit(pageOf(s.name));
     if (does === "code" && s.code) return void (await vscode.env.openExternal(vscode.Uri.parse(s.code)));
     const p = s.plugin;
     if (does !== "change" || !p) return;
@@ -166,7 +158,7 @@ ${s.has?.length ? `<dl>${s.has.map(([k, n]) => `<dt>${k}</dt><dd>${safe(n.join("
   }
 }
 
-const ADVERTS = "That site shows adverts. One looks like a robot check: do not press it.";
+const idOf = (x: Shared) => `shared/${x.repo}/${x.dir}`;
 const plain = (src: string) => {
   try {
     return decodeURI(src);
@@ -175,10 +167,3 @@ const plain = (src: string) => {
   }
 };
 const safe = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-
-/** The skill's own page, inside the editor where it has a browser, or in the person's browser. */
-async function visit(url: string) {
-  const command = "workbench.action.browser.open";
-  if ((await vscode.commands.getCommands(true)).includes(command)) await vscode.commands.executeCommand(command, url);
-  else await vscode.env.openExternal(vscode.Uri.parse(url));
-}
