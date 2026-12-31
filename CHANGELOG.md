@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+
+- White outline around the icon
+
 ## 1.5.0
 
 - New colours in the icon, the panel and the skill pages: blue for progress and what you searched for, honey when Claude needs you, orange when something failed
