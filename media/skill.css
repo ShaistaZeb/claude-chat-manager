@@ -3,18 +3,19 @@ body { max-width: 56em; margin: 0 auto; padding: 1.8em 2em 4em; font-family: var
   --ink: var(--vscode-foreground);
   --quiet: color-mix(in srgb, var(--ink) 74%, var(--vscode-editor-background));
   --line: color-mix(in srgb, var(--ink) 13%, transparent);
-  --warm: #dfa487;
-  --press: #96525c;
+  --accent: #8ecae6;
+  --press: #8ecae6;
+  --on: #023047;
 }
 /* The same colours as the panel (view.css). */
-.vscode-light { --ink: color-mix(in srgb, var(--vscode-foreground) 85%, #000); --quiet: color-mix(in srgb, var(--ink) 80%, var(--vscode-editor-background)); --warm: #8f4852; }
-.vscode-high-contrast { --quiet: var(--ink); --line: var(--vscode-contrastBorder); --warm: var(--vscode-textLink-foreground); }
+.vscode-light { --ink: color-mix(in srgb, var(--vscode-foreground) 85%, #000); --quiet: color-mix(in srgb, var(--ink) 80%, var(--vscode-editor-background)); --accent: color-mix(in srgb, #219ebc 55%, #023047); --press: #023047; --on: #fff; }
+.vscode-high-contrast { --quiet: var(--ink); --line: var(--vscode-contrastBorder); --accent: var(--vscode-textLink-foreground); }
 h1 { margin: 0; font-size: 1.85em; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .from { margin: 0.3em 0 0; color: var(--quiet); }
 .about { margin: 0.9em 0 0; font-size: 1.08em; }
 .act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em 0.9em; margin-top: 1.2em; color: var(--quiet); }
-button { padding: 0.35em 1.2em; border: 1px solid transparent; border-radius: 0.35em; font: inherit; color: #fff; background: var(--press); cursor: pointer; }
-button:hover { background: color-mix(in srgb, var(--press) 86%, #fff); }
+button { padding: 0.35em 1.2em; border: 1px solid transparent; border-radius: 0.35em; font: inherit; color: var(--on); background: var(--press); cursor: pointer; }
+button:hover { background: color-mix(in srgb, var(--press) 84%, var(--on)); }
 button.quiet { border-color: color-mix(in srgb, var(--ink) 28%, transparent); color: var(--ink); background: none; }
 button.quiet:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .vscode-high-contrast button { border-color: var(--vscode-contrastBorder); color: var(--ink); background: none; }
@@ -30,7 +31,7 @@ article :is(h1, h2, h3, h4) { margin: 1.6em 0 0.5em; font-weight: 600; line-heig
 article h1 { font-size: 1.5em; }
 article h2 { font-size: 1.25em; }
 article :is(h3, h4) { font-size: 1.08em; }
-article a { color: var(--warm); }
+article a { color: var(--accent); }
 article img { max-width: 100%; border-radius: 0.45em; }
 article :is(code, pre) { font-family: var(--vscode-editor-font-family); font-size: 0.95em; background: var(--vscode-textCodeBlock-background); border-radius: 0.3em; }
 article code { padding: 0.1em 0.35em; }

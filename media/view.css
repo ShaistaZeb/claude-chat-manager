@@ -19,13 +19,19 @@ body {
   --edge: transparent;
   --line: color-mix(in srgb, var(--ink) 11%, transparent);
   --hover: color-mix(in srgb, var(--ink) 9%, transparent);
-  /* The icon's two colours: apricot on dark, fig on light. */
-  --warm: #dfa487;
-  --ask: #e3b266;
-  --bad: #e58a7b;
+  /* The icon's colours, each with one job: blue is ours, honey needs you, orange went wrong. */
+  --sky: #8ecae6;
+  --sea: #219ebc;
+  --navy: #023047;
+  --honey: #ffb703;
+  --orange: #fb8500;
+  --accent: var(--sky);
+  --fill: var(--sea);
+  --ask: var(--honey);
+  --bad: var(--orange);
 }
-.vscode-light { --ink: color-mix(in srgb, var(--vscode-foreground) 85%, #000); --quiet: color-mix(in srgb, var(--ink) 80%, var(--ground)); --warm: #8f4852; --ask: #825308; --bad: #b0382c; }
-.vscode-high-contrast-light { --warm: #82404a; --ask: #7a4d0c; --bad: #a02d22; }
+.vscode-light { --ink: color-mix(in srgb, var(--vscode-foreground) 85%, #000); --quiet: color-mix(in srgb, var(--ink) 80%, var(--ground)); --accent: color-mix(in srgb, var(--sea) 55%, var(--navy)); --fill: color-mix(in srgb, var(--sea) 74%, var(--navy)); --ask: color-mix(in srgb, var(--honey) 45%, #2b1a00); --bad: color-mix(in srgb, var(--orange) 54%, #3a0d00); }
+.vscode-high-contrast-light { --accent: var(--navy); --ask: color-mix(in srgb, var(--honey) 40%, #2b1a00); --bad: color-mix(in srgb, var(--orange) 55%, #3a0d00); }
 .vscode-high-contrast { --quiet: var(--ink); --card: transparent; --edge: var(--vscode-contrastBorder); --line: var(--vscode-contrastBorder); }
 button, input { font: inherit; color: inherit; }
 button { padding: 0; border: 0; background: none; text-align: left; }
@@ -38,7 +44,7 @@ svg { display: block; width: 1.23em; height: 1.23em; fill: none; stroke: current
 #tabs { display: flex; gap: 1.2em; padding: 0 0.3em; }
 #tabs button { padding: 0.35em 0 0.4em; border-bottom: 1px solid transparent; color: var(--quiet); cursor: pointer; }
 #tabs button:hover { color: var(--ink); }
-#tabs button[aria-selected="true"] { border-color: var(--warm); color: var(--ink); }
+#tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--ink); }
 #find { padding: 0.6em 0 0.5em; }
 #field { display: flex; align-items: center; gap: 0.45em; padding: 0 0.25em 0 var(--side); border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent)); border-radius: var(--round); background: var(--vscode-input-background); color: var(--quiet); }
 #field:focus-within { border-color: var(--vscode-focusBorder); }
@@ -82,7 +88,7 @@ button.name:hover, .hit:hover { background: var(--hover); }
 .under { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.8em; }
 .line .icon { margin: -0.05em -0.25em 0 -0.2em; }
 .bar { height: 0.3em; margin: 0.4em 0 0.3em; border-radius: 1em; overflow: hidden; background: color-mix(in srgb, var(--ink) 14%, transparent); }
-.fill { height: 100%; border-radius: inherit; background: var(--warm); transition: width 0.6s ease-out; }
+.fill { height: 100%; border-radius: inherit; background: var(--fill); transition: width 0.6s ease-out; }
 .bad .under { color: var(--bad); }
 .asks .under { color: var(--ask); }
 
@@ -91,14 +97,13 @@ button.name:hover, .hit:hover { background: var(--hover); }
 .hit .cut { font-weight: 600; }
 .hit.plain { padding: 0.25em var(--side); border-radius: var(--round); }
 .hit.plain .cut { font-weight: 400; }
-.hit[aria-selected="true"] { background: color-mix(in srgb, var(--warm) 17%, transparent); }
+.hit[aria-selected="true"] { background: color-mix(in srgb, var(--sea) 20%, transparent); }
 .vscode-high-contrast .hit[aria-selected="true"] { background: none; outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 .said, .where, .more, #say { font-size: var(--small); color: var(--quiet); }
 .said { margin-top: 0.15em; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .where { display: flex; justify-content: space-between; gap: 0.8em; margin-top: 0.35em; white-space: nowrap; }
 .folder { overflow: hidden; text-overflow: ellipsis; }
-mark { background: none; color: var(--warm); }
-.vscode-high-contrast mark { color: var(--vscode-list-highlightForeground); }
+mark { background: none; color: var(--accent); }
 .more, #say { margin: 0.4em 0; padding: 0 calc(var(--side) / 0.923 + 1px); }
 
 .chat, #hits .hit { animation: in 0.18s ease-out; }

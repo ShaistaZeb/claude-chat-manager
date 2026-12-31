@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0
+
+- New colours in the icon, the panel and the skill pages: blue for progress and what you searched for, honey when Claude needs you, orange when something failed
+
 ## 1.4.0
 
 - Each chat is a card: its name stands out, and what it is doing sits below in smaller, quieter text
