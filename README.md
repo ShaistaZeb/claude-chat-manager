@@ -12,7 +12,7 @@ Kettle watches the Claude Code chats on your computer, whether they run in the e
 
 **A warning before a restart.** Reloading, closing or quitting from inside the editor stops Claude's work. Kettle says what would stop, and asks first. If something was cut off anyway, it offers to ask Claude to carry on: the message is written for you, and you press send.
 
-**Find an old chat.** Search everything you or Claude said, spelling slips included. The chat opens in its own folder's window, or in the terminal if that is where you use Claude Code.
+**Find an old chat.** Type in the box at the top of the panel to search everything you or Claude said, spelling slips included. The chat opens in its own folder's window, or in the terminal if that is where you use Claude Code.
 
 **Clean up leftovers.** Work folders of closed chats, old temp files, browser profiles left by tests, and test browsers nobody closed. You see the list first, and nothing goes until you say yes. Anything that is in use, was changed in the last day, or belongs to an open chat is left alone.
 

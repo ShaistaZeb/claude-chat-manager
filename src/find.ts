@@ -51,6 +51,9 @@ class Searcher {
 export const folders = () => (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === "file").map((f) => f.uri.fsPath);
 const isHere = (dir: string) => folders().some((f) => samePath(f, dir));
 
+export type Place = Pick<Hit, "id" | "title" | "cwd">;
+export type Found = Place & Pick<Hit, "you" | "text" | "words"> & { folder: string; when: string };
+
 export class Finder {
   private searcher = new Searcher();
   constructor(private storage: string) {}
@@ -59,43 +62,18 @@ export class Finder {
     this.searcher.stop();
   }
 
-  async pick() {
-    const box = vscode.window.createQuickPick<vscode.QuickPickItem & { hit: Hit }>();
-    box.title = "Find a chat";
-    box.placeholder = "Anything you or Claude said";
-    box.busy = true;
-    let latest = 0;
-    const look = async (refresh = false) => {
-      const mine = ++latest;
-      const a = await this.searcher.ask({ query: box.value, refresh });
-      if (mine !== latest) return;
-      box.busy = false;
-      box.placeholder = `Search ${a.total} chats by anything you or Claude said`;
-      // The search has already chosen and ordered these, so the box must not filter them again.
-      box.items = a.hits.map((hit) => ({
-        label: hit.title, description: `${ago(Date.now() - hit.last)}, ${path.basename(hit.cwd)}`,
-        detail: `${hit.you ? "You" : "Claude"}: ${hit.text}`, alwaysShow: true, hit,
-      }));
-    };
-    const failed = (e: Error) => {
-      box.hide();
-      void vscode.window.showErrorMessage(`Search did not work: ${e.message}`);
-    };
-    box.onDidChangeValue(() => look().catch(failed));
-    box.onDidAccept(() => {
-      const hit = box.selectedItems[0]?.hit;
-      box.hide();
-      if (hit) void this.open(hit).catch((e) => vscode.window.showErrorMessage(`That chat did not open: ${e.message}`));
-    });
-    box.onDidHide(() => {
-      latest++;
-      box.dispose();
-    });
-    box.show();
-    await look(true).catch(failed);
+  /** Reads what is new, so the first letters typed find their answer at once. */
+  async warm() {
+    // A fault here shows up again, with its reason, at the search itself.
+    await this.searcher.ask({ refresh: true }).catch(() => undefined);
   }
 
-  private async open(hit: Hit) {
+  async find(query: string, refresh = false): Promise<Found[]> {
+    const { hits } = await this.searcher.ask({ query, refresh });
+    return hits.map(({ id, title, cwd, last, you, text, words }) => ({ id, title, cwd, you, text, words, folder: path.basename(cwd), when: ago(Date.now() - last) }));
+  }
+
+  async open(hit: Place) {
     if (isHere(hit.cwd)) return openChat(hit.id);
     if (fs.existsSync(hit.cwd)) {
       // Claude only opens a chat in its own folder's window, so leave a note for that window.

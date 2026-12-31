@@ -25,7 +25,7 @@ export function activate(context: vscode.ExtensionContext) {
   const probe = new Probe(folders);
   const loader = new Loader();
   const finder = new Finder(context.globalStorageUri.fsPath);
-  const panel = new Panel(context.extensionUri, () => void tick());
+  const panel = new Panel(context.extensionUri, finder, () => void tick());
   const look = () => probe.look().catch((e) => (log.error("Looking at the chats failed", e), last));
   const guard = new Guard(new Notes(vscode.Uri.joinPath(context.globalStorageUri, "jobs").fsPath), async () => {
     last = await look();
@@ -111,7 +111,7 @@ export function activate(context: vscode.ExtensionContext) {
     }),
     vscode.window.registerWebviewViewProvider("kettle.view", panel),
     command("kettle.show", () => vscode.commands.executeCommand("kettle.view.focus")),
-    command("kettle.find", () => finder.pick()),
+    command("kettle.find", () => panel.search()),
     command("kettle.soundOff", () => setSound("off")),
     command("kettle.soundOn", () => setSound(undefined)),
     command("kettle.cleanUp", cleanUp),

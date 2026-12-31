@@ -2,7 +2,7 @@
   "name": "kettle",
   "displayName": "Kettle",
   "description": "See how far your Claude Code chats are, hear when they need you, find old chats, and keep a restart from killing long jobs.",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "publisher": "zeb",
   "license": "MIT",
   "private": true,
@@ -30,8 +30,7 @@
       {
         "command": "kettle.find",
         "title": "Find a Chat",
-        "category": "Kettle",
-        "icon": "$(search)"
+        "category": "Kettle"
       },
       {
         "command": "kettle.soundOff",
@@ -79,11 +78,6 @@
     },
     "menus": {
       "view/title": [
-        {
-          "command": "kettle.find",
-          "when": "view == kettle.view",
-          "group": "navigation@1"
-        },
         {
           "command": "kettle.add",
           "when": "view == kettle.view",

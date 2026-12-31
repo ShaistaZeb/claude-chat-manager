@@ -24,6 +24,8 @@ export interface Hit {
   last: number;
   you: boolean;
   text: string;
+  /** What to pick out in the title and text. */
+  words: string[];
 }
 
 interface Read extends Chat {
@@ -155,11 +157,14 @@ function vocabulary(chats: Chat[]): Set<string> {
 
 export function search(chats: Chat[], query: string, known = () => vocabulary(chats), max = 50): Hit[] {
   const words = [...new Set(query.toLowerCase().split(/\s+/).filter(Boolean))];
-  const hit = (c: Chat, s: Said, text: string): Hit => ({ id: c.id, file: c.file, title: c.title, cwd: c.cwd, last: c.last, you: s.you, text });
-  if (!words.length) return chats.slice(0, max).map((c) => hit(c, c.said[c.said.length - 1], snippet(c.said[c.said.length - 1].text, 0)));
-
   // Allow one slip in longer words, in the search or in what was typed back then.
   const forms = words.map((w) => [w, ...(w.length >= 5 ? [...known()].filter((v) => !v.includes(w) && near(v, w)) : [])]);
+  const hit = (c: Chat, s: Said, text: string): Hit => {
+    const low = `${c.title}\n${text}`.toLowerCase();
+    return { id: c.id, file: c.file, title: c.title, cwd: c.cwd, last: c.last, you: s.you, text, words: forms.flat().filter((w) => low.includes(w)) };
+  };
+  if (!words.length) return chats.slice(0, max).map((c) => hit(c, c.said[c.said.length - 1], snippet(c.said[c.said.length - 1].text, 0)));
+
   const phrase = words.join(" ");
 
   const found: { score: number; hit: Hit }[] = [];

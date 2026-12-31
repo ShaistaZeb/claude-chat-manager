@@ -109,3 +109,21 @@ test("tells a server from a test run that starts one", () => {
   assert.equal(at({ 1: [2, 3] }, { 2: 3100 }), undefined, "a server and a browser");
   assert.equal(at({ 1: [2] }, {}), undefined);
 });
+
+test("a refresh right behind a search does not empty its answer, a newer search does", async () => {
+  const { Worker } = require("worker_threads");
+  const root = path.join(home, "asked");
+  fs.mkdirSync(path.join(root, "p"), { recursive: true });
+  const said = { type: "user", cwd: "/w/shop", timestamp: "2026-01-01T00:00:00Z", message: { role: "user", content: "make the checkout green" } };
+  fs.writeFileSync(path.join(root, "p", "a.jsonl"), JSON.stringify(said) + "\n");
+  const w = new Worker(path.join(__dirname, "../out/searchWorker.js"), { workerData: root });
+  const got = {};
+  const all = new Promise((ok) => w.on("message", (m) => (got[m.n] = m.hits) && Object.keys(got).length === 4 && ok()));
+  [{ query: "chekcout", refresh: true }, { refresh: true }].forEach((m, i) => w.postMessage({ ...m, n: i + 1 }));
+  while (!got[2]) await new Promise((r) => setTimeout(r, 10));
+  [{ query: "ch" }, { query: "check" }].forEach((m, i) => w.postMessage({ ...m, n: i + 3 }));
+  await all;
+  await w.terminate();
+  assert.deepEqual(got[1].map((h) => [h.id, h.words]), [["a", ["checkout"]]], "and the word that was meant is picked out");
+  assert.deepEqual([got[3].length, got[4].length], [0, 1]);
+});

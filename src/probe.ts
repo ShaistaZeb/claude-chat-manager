@@ -29,6 +29,8 @@ export interface Session {
   cwd: string;
   /** Runs inside this VS Code window, so reloading the window ends it. */
   own: boolean;
+  /** Open in an editor, not in a terminal. */
+  tab: boolean;
   busy: boolean;
   /** Stopped until the person answers: "permission prompt" and the like. */
   waiting?: string;
@@ -133,7 +135,7 @@ export class Probe {
     for (const s of live) {
       const file = this.transcript(s);
       const session: Session = {
-        id: s.sessionId, pid: s.pid, cwd: s.cwd ?? "", own: this.own(s, procs),
+        id: s.sessionId, pid: s.pid, cwd: s.cwd ?? "", own: this.own(s, procs), tab: s.entrypoint === "claude-vscode",
         name: s.name || path.basename(s.cwd ?? "") || "Claude",
         busy: s.status === "busy" || s.status === "waiting",
         waiting: s.status === "waiting" ? s.waitingFor || "answer" : undefined,

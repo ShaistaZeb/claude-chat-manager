@@ -33,32 +33,36 @@ export function left(p: Progress | undefined, now: number, part?: boolean): stri
 export interface Row {
   id: string;
   title: string;
+  /** How long it has been going, beside the title. */
+  time?: string;
   share?: number;
-  first: string;
-  second: string;
+  note?: string;
+  end?: string;
   tone?: "bad" | "asks";
   log?: string;
 }
-export interface Group {
+interface Named {
   id: string;
   name: string;
-  rows: Row[];
+  /** Pressing it can open the chat. One running in a terminal is already where the person put it. */
+  opens: boolean;
 }
 export interface Screen {
-  groups: Group[];
-  quiet: string[];
+  busy: (Named & { rows: Row[] })[];
+  idle: Named[];
 }
 
 const share = (p?: Progress) => (p?.total ? p.done / p.total : undefined);
+const since = (ms: number) => (ms < 60_000 ? undefined : span(ms));
 
 function jobRow(j: Job, now: number): Row {
+  const row = { id: j.id, title: j.title, log: j.log };
   if (j.ended) {
     const word = { done: "Finished", failed: "Failed", stopped: "Stopped" }[j.ended.result];
-    return { id: j.id, title: j.title, first: word, second: ago(now - j.ended.at), tone: j.ended.result === "failed" ? "bad" : undefined, log: j.log };
+    return { ...row, note: `${word} ${ago(now - j.ended.at)}`, tone: j.ended.result === "failed" ? "bad" : undefined };
   }
-  if (j.progress) return { id: j.id, title: j.title, share: share(j.progress), first: amount(j.progress), second: left(j.progress, now, j.partOfMore), log: j.log };
-  const first = j.port ? `On port ${j.port}` : "Running";
-  return { id: j.id, title: j.title, first, second: `for ${span(now - j.started)}`, log: j.log };
+  if (j.progress) return { ...row, share: share(j.progress), note: amount(j.progress), end: left(j.progress, now, j.partOfMore) };
+  return { ...row, time: since(now - j.started), note: j.port ? `On port ${j.port}` : undefined };
 }
 
 function rows(s: Session, now: number): Row[] {
@@ -67,13 +71,11 @@ function rows(s: Session, now: number): Row[] {
     const p = s.waiting ? undefined : s.stepProgress;
     const ask = /permission/.test(s.waiting ?? "") ? "Needs your yes or no" : "Needs your answer";
     out.push({
-      id: "step", title: s.step?.text ?? "Thinking", share: share(p),
-      first: p ? amount(p) : s.waiting ? ask : "Now",
-      second: left(p, now) || (s.step ? `for ${span(now - s.step.since)}` : ""),
-      tone: s.waiting ? "asks" : undefined,
+      id: "step", title: s.step?.text ?? "Thinking", time: s.step && since(now - s.step.since), share: share(p),
+      note: s.waiting ? ask : p && amount(p), end: left(p, now), tone: s.waiting ? "asks" : undefined,
     });
   }
-  for (const h of s.helpers) out.push({ id: h.id, title: h.title, first: "Helper", second: h.doing ?? "" });
+  for (const h of s.helpers) out.push({ id: h.id, title: h.title, note: h.doing });
   // Work with an end first, servers last.
   const jobs = [...s.jobs].sort((a, b) => rank(a) - rank(b) || a.started - b.started);
   return out.concat(jobs.map((j) => jobRow(j, now)));
@@ -81,8 +83,8 @@ function rows(s: Session, now: number): Row[] {
 const rank = (j: Job) => (j.ended ? 2 : j.progress ? 0 : j.port ? 3 : 1);
 
 export function screen(snap: Snapshot): Screen {
-  const groups = snap.sessions.map((s) => ({ id: s.id, name: s.name, rows: rows(s, snap.now) }));
-  return { groups: groups.filter((g) => g.rows.length), quiet: groups.filter((g) => !g.rows.length).map((g) => g.name) };
+  const all = snap.sessions.map((s) => ({ id: s.id, name: s.name, opens: s.tab, rows: rows(s, snap.now) }));
+  return { busy: all.filter((c) => c.rows.length), idle: all.filter((c) => !c.rows.length).map(({ rows: _, ...c }) => c) };
 }
 
 export interface Bar {

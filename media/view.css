@@ -1,26 +1,65 @@
-@font-face { font-family: "Plus Jakarta Sans"; font-weight: 500; src: url("PlusJakartaSans-500.woff2"); }
-@font-face { font-family: "Plus Jakarta Sans"; font-weight: 600; src: url("PlusJakartaSans-600.woff2"); }
-
+/* Text follows the editor: its font and its size, so the panel matches everything beside it. */
 body {
   margin: 0;
-  padding: 0.75rem 1.25rem 1.25rem;
-  font: 500 0.875rem/1.5 "Plus Jakarta Sans", var(--vscode-font-family);
-  color: var(--vscode-foreground);
+  padding: 0 0.4em 0.8em;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size, 13px);
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--vscode-sideBar-foreground, var(--vscode-foreground));
+  --quiet: var(--vscode-descriptionForeground);
+  --small: 0.923em;
+  --panel: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+  --hover: var(--vscode-list-hoverBackground, color-mix(in srgb, var(--vscode-foreground) 9%, transparent));
 }
-section + section { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); }
-h2 { margin: 0 0 0.75rem; font-size: 0.875rem; font-weight: 600; }
-.row + .row { margin-top: 1rem; }
-.title { overflow-wrap: anywhere; }
-.bar { height: 0.375rem; margin: 0.5rem 0 0.375rem; border-radius: 1rem; overflow: hidden; background: color-mix(in srgb, var(--vscode-foreground) 14%, transparent); }
-.fill { height: 100%; border-radius: inherit; background: var(--vscode-charts-green); transition: width 0.6s ease-out; }
-.facts { display: flex; flex-wrap: wrap; gap: 0 0.75rem; font-size: 0.8125rem; color: var(--vscode-descriptionForeground); font-variant-numeric: tabular-nums; }
-.first { color: var(--vscode-foreground); }
-.bad .first { color: var(--vscode-errorForeground); }
-.asks .first { color: var(--vscode-editorWarning-foreground); }
-button { margin-left: auto; padding: 0; border: 0; background: none; font: inherit; color: var(--vscode-textLink-foreground); cursor: pointer; }
-button:hover { color: var(--vscode-textLink-activeForeground); text-decoration: underline; }
-button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
-.quiet h2 { margin-bottom: 0.25rem; }
-.quiet p { margin: 0.25rem 0 0; color: var(--vscode-descriptionForeground); overflow-wrap: anywhere; }
+button, input { font: inherit; color: inherit; }
+button { padding: 0; border: 0; background: none; text-align: left; }
+button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+svg { display: block; width: 1.23em; height: 1.23em; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
 [hidden] { display: none !important; }
-@media (prefers-reduced-motion: reduce) { .fill { transition: none; } }
+
+/* Search */
+#find { position: sticky; top: 0; z-index: 1; padding: 0.3em 0 0.6em; background: var(--vscode-sideBar-background); }
+#field { display: flex; align-items: center; gap: 0.45em; padding: 0 0.25em 0 0.55em; border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent)); border-radius: 0.35em; background: var(--vscode-input-background); color: var(--quiet); }
+#field:focus-within { border-color: var(--vscode-focusBorder); }
+#q { flex: 1; min-width: 0; padding: 0.35em 0; border: 0; outline: 0; background: none; color: var(--vscode-input-foreground); }
+#q::placeholder { color: var(--vscode-input-placeholderForeground); opacity: 1; }
+.icon { flex: none; padding: 0.15em; border-radius: 0.3em; color: var(--quiet); cursor: pointer; }
+.icon:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-foreground); }
+
+/* One block for each chat with something going on */
+.chat { margin-bottom: 0.23em; padding: 0.3em 0 0.6em; border-radius: 0.45em; background: var(--panel); }
+.name { display: block; box-sizing: border-box; width: 100%; padding: 0.3em 0.63em; border-radius: 0.45em; font-weight: 600; }
+button.name, .hit { cursor: pointer; }
+button.name:hover, .hit:hover { background: var(--hover); }
+.name, .cut { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.row { padding: 0.3em 0.63em; }
+.line { display: flex; align-items: flex-start; gap: 0.6em; }
+.title { flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.time, .under { font-size: var(--small); color: var(--quiet); font-variant-numeric: tabular-nums; }
+.time { flex: none; line-height: 1.57; }
+.under { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.8em; }
+.line .icon { margin: -0.1em -0.2em 0 -0.2em; }
+.bar { height: 0.3em; margin: 0.4em 0 0.3em; border-radius: 1em; overflow: hidden; background: color-mix(in srgb, var(--vscode-foreground) 13%, transparent); }
+.fill { height: 100%; border-radius: inherit; background: var(--vscode-charts-green); transition: width 0.6s ease-out; }
+.bad .note { color: var(--vscode-errorForeground); }
+.asks .note { color: var(--vscode-editorWarning-foreground); }
+
+/* Chats with nothing going on */
+.label { margin: 0.9em 0 0.2em; padding: 0 0.63em; font-size: var(--small); color: var(--quiet); }
+.idle .name { font-weight: 400; }
+
+/* What the search found */
+.hit { display: block; box-sizing: border-box; width: 100%; padding: 0.5em 0.63em 0.55em; border-radius: 0.45em; }
+.hit[aria-selected="true"] { background: var(--vscode-list-inactiveSelectionBackground, var(--hover)); }
+.hit .cut { font-weight: 600; }
+.said { margin: 0.1em 0 0.15em; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.where { display: flex; justify-content: space-between; gap: 0.8em; font-size: var(--small); color: var(--quiet); white-space: nowrap; }
+.folder { overflow: hidden; text-overflow: ellipsis; }
+mark { background: none; color: var(--vscode-list-highlightForeground, var(--vscode-textLink-foreground)); }
+#say { margin: 0.4em 0; padding: 0 0.63em; color: var(--quiet); }
+
+.chat, .hit { animation: in 0.18s ease-out; }
+@keyframes in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .chat, .hit { animation: none; } .fill { transition: none; } }
+body.vscode-high-contrast .chat, body.vscode-high-contrast-light .chat { border: 1px solid var(--vscode-contrastBorder); }

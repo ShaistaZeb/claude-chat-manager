@@ -7,7 +7,7 @@ let ready = library.refresh();
 let newest = 0;
 
 parentPort!.on("message", async (m: { n: number; query?: string; refresh?: boolean; read?: string }) => {
-  newest = m.n;
+  if (m.query !== undefined) newest = m.n;
   if (m.refresh) ready = ready.then(() => library.refresh());
   const total = await ready;
   // Let letters typed meanwhile arrive, so only the last of them is searched for.
