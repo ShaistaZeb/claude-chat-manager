@@ -2,7 +2,7 @@
   "name": "claude-progress",
   "displayName": "Claude Progress",
   "description": "See what every Claude Code chat is doing, including background jobs that keep running after Claude has replied.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "zeb",
   "license": "MIT",
   "private": true,
@@ -25,6 +25,10 @@
         { "id": "claudeProgress.view", "name": "Claude Progress", "type": "webview", "icon": "media/icon.svg" }
       ]
     }
+  },
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": true },
+    "virtualWorkspaces": true
   },
   "scripts": {
     "compile": "tsc -p .",

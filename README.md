@@ -24,4 +24,4 @@ Works on macOS and Linux (needs `ps` and `lsof`). It depends on files Claude Cod
     npm test
     npm run look     # print what the panel would show now
     npx @vscode/vsce package --allow-missing-repository --skip-license
-    code --install-extension claude-progress-0.1.0.vsix --force
+    code --profile Me --install-extension claude-progress-*.vsix --force
