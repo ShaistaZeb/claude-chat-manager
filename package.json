@@ -2,7 +2,7 @@
   "name": "kettle",
   "displayName": "Kettle",
   "description": "See how far your Claude Code chats are, hear when they need you, find old chats, and keep a restart from killing long jobs.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "zeb",
   "license": "MIT",
   "private": true,
