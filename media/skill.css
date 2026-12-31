@@ -1,5 +1,5 @@
 /* The page about one skill or plugin, laid out like the editor's own page about an extension. */
-body { max-width: 56em; margin: 0 auto; padding: 1.8em 2em 4em; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size, 13px); line-height: 1.6; color: var(--ink);
+body { max-width: 50em; margin: 0 auto; padding: 1.8em 2em 4em; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size, 13px); line-height: 1.6; color: var(--ink);
   --ink: var(--vscode-foreground);
   --quiet: color-mix(in srgb, var(--ink) 74%, var(--vscode-editor-background));
   --line: color-mix(in srgb, var(--ink) 13%, transparent);
@@ -11,8 +11,9 @@ body { max-width: 56em; margin: 0 auto; padding: 1.8em 2em 4em; font-family: var
 .vscode-light { --ink: color-mix(in srgb, var(--vscode-foreground) 85%, #000); --quiet: color-mix(in srgb, var(--ink) 80%, var(--vscode-editor-background)); --accent: color-mix(in srgb, #219ebc 55%, #023047); --press: #023047; --on: #fff; }
 .vscode-high-contrast { --quiet: var(--ink); --line: var(--vscode-contrastBorder); --accent: var(--vscode-textLink-foreground); }
 h1 { margin: 0; font-size: 1.85em; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.from { margin: 0.3em 0 0; color: var(--quiet); }
-.about { margin: 0.9em 0 0; font-size: 1.08em; }
+header p { margin: 0.7em 0 0; }
+.does { font-size: 1.08em; }
+header .does + p { margin-top: 0.4em; color: var(--quiet); }
 .act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em 0.9em; margin-top: 1.2em; color: var(--quiet); }
 button { padding: 0.35em 1.2em; border: 1px solid transparent; border-radius: 0.35em; font: inherit; color: var(--on); background: var(--press); cursor: pointer; }
 button:hover { background: color-mix(in srgb, var(--press) 84%, var(--on)); }
@@ -22,15 +23,17 @@ button.quiet:hover { background: color-mix(in srgb, var(--ink) 9%, transparent);
 .act + .act { margin-top: 0.6em; }
 button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
 button:disabled { border: 1px dashed color-mix(in srgb, var(--ink) 35%, transparent); color: var(--quiet); background: none; cursor: default; }
-dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.4em 1.6em; margin: 1.6em 0 0; padding: 1.2em 0 0; border-top: 1px solid var(--line); }
+dl { display: grid; grid-template-columns: 7em 1fr; gap: 0.6em 1.8em; margin: 1.6em 0 0; padding: 1.3em 0 0; border-top: 1px solid var(--line); }
 dt { color: var(--quiet); }
 dd { margin: 0; overflow-wrap: anywhere; }
 article { margin-top: 1.6em; border-top: 1px solid var(--line); }
 article:empty, header p:empty { display: none; }
 article :is(h1, h2, h3, h4) { margin: 1.6em 0 0.5em; font-weight: 600; line-height: 1.3; }
-article h1 { font-size: 1.5em; }
-article h2 { font-size: 1.25em; }
-article :is(h3, h4) { font-size: 1.08em; }
+article h1 { font-size: 1.3em; }
+article h2 { font-size: 1.15em; }
+article :is(h3, h4) { font-size: 1em; }
+article h6 { margin: 1.4em 0 1em; font-size: 0.923em; font-weight: 600; color: var(--quiet); }
+article h6 + :is(h1, h2, h3, h4, p) { margin-top: 0; }
 article a { color: var(--accent); }
 article img { max-width: 100%; border-radius: 0.45em; }
 article :is(code, pre) { font-family: var(--vscode-editor-font-family); font-size: 0.95em; background: var(--vscode-textCodeBlock-background); border-radius: 0.3em; }

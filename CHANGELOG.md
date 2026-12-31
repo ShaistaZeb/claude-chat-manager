@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+
+- A skill's page is arranged in parts: what it does, where it is from, its licence, when to use it, and then the instructions for Claude
+- Descriptions with a blank line in them are no longer cut short
+
 ## 1.6.0
 
 - Recent: the last 20 chats you closed, below the open ones. Click one to carry on with it

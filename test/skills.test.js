@@ -9,7 +9,7 @@ process.env.CLAUDE_CONFIG_DIR = home;
 const zlib = require("zlib");
 const { Skills, nightly, fits, best, placeOf } = require("../out/skills");
 const collect = require("../tools/skills");
-const { skill, inside, ownSkills, readme } = require("../out/shop");
+const { arranged, skill, inside, ownSkills, readme, untitled } = require("../out/shop");
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 
 const put = (f, text) => (fs.mkdirSync(path.dirname(path.join(home, f)), { recursive: true }), fs.writeFileSync(path.join(home, f), text));
@@ -148,6 +148,7 @@ test("reads and shortens what a skill says about itself", () => {
   assert.equal(about("Plain: with a colon").about, "Plain: with a colon");
   assert.equal(about(">-\n  Over two\n  lines").about, "Over two lines");
   assert.equal(about("|\n  Over two\n  lines").about, "Over two lines");
+  assert.deepEqual(about("'One part.\n\n  Another part.\n\n  '"), { name: "x", about: "One part. Another part.", license: "MIT" });
   assert.deepEqual(collect.top("Only text"), { name: "", about: "", license: "" });
   assert.equal(collect.short("Short."), "Short.");
   assert.equal(collect.short(`This first sentence says quite enough on its own. ${"more ".repeat(60)}`), "This first sentence says quite enough on its own.");
@@ -169,8 +170,22 @@ test("reads a skill's top lines in every way people write them", () => {
   assert.equal(about('"Quoted"'), "Quoted");
   assert.equal(about(">-\n  Over two\n  lines"), "Over two lines");
   assert.equal(about("|\n  Over two\n  lines"), "Over two lines");
+  assert.equal(about("'One part.\n\n  Another part.\n\n  '"), "One part. Another part.");
+  assert.equal(about(">-\n  One part.\n\n  Another part.\n"), "One part. Another part.");
   assert.deepEqual(skill("\uFEFF---\r\nname: win\r\ndescription: d\r\n---\r\nBody"), { name: "win", about: "d", body: "Body" });
   assert.deepEqual(skill("Only text"), { name: "", about: "", body: "Only text" });
+});
+
+test("a description falls into what it does, more, and when to use it, without losing a word", () => {
+  const parts = (s) => Object.values(arranged(s));
+  assert.deepEqual(parts("Makes GIFs. Has checks, e.g. Slack's limits. Use when users ask for GIFs. Not for video."), ["Makes GIFs.", "Has checks, e.g. Slack's limits.", "Use when users ask for GIFs. Not for video."]);
+  assert.deepEqual(parts("Use when the work is done"), ["Use when the work is done", "", ""]);
+  assert.deepEqual(parts("Use this for any .pdf file. This includes reading."), ["Use this for any .pdf file.", "This includes reading.", ""]);
+  assert.deepEqual(parts("Reads **all** `files`.\n TRIGGER: anything"), ["Reads all files.", "", "TRIGGER: anything"]);
+  assert.deepEqual(parts("写文章。触发场景：公众号"), ["写文章。", "", "触发场景：公众号"]);
+  assert.deepEqual(parts(""), ["", "", ""]);
+  assert.equal(untitled("\n# Skill Creator\n\nText", "skill-creator"), "\nText");
+  for (const s of ["# PDF Guide\nText", "Text", "## pdf\nText"]) assert.equal(untitled(s, "pdf"), s);
 });
 
 test("lists own skills and what is inside a plugin", () => {

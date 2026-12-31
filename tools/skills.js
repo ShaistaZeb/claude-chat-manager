@@ -48,9 +48,9 @@ function licence(text) {
 function top(md) {
   const head = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(md)?.[1] ?? "";
   const value = (key) => {
-    const [, mark, rest] = new RegExp(`^${key}:[ \\t]*([|>][+-]?[ \\t]*(?=\\r?\\n))?((?:.*)(?:\\r?\\n[ \\t]+.*)*)`, "m").exec(head) ?? [];
+    const [, mark, rest] = new RegExp(`^${key}:[ \\t]*([|>][+-]?[ \\t]*(?=\\r?\\n))?((?:.*)(?:\\r?\\n(?:[ \\t]+.*|(?=\\r?\\n[ \\t\\r\\n])))*)`, "m").exec(head) ?? [];
     const text = (rest ?? "").replace(/\s+/g, " ").trim();
-    return mark ? text : text.replace(/^(["'])(.*)\1$/, "$2").replace(/\\"/g, '"').replace(/''/g, "'");
+    return text.replace(/^(["'])(.*)\1$/, "$2").replace(/\\"/g, '"').replace(/''/g, "'").trim();
   };
   return { name: value("name"), about: value("description"), license: value("license") };
 }

@@ -62,10 +62,30 @@ const file = (f: string) => {
 export function skill(md: string): { name: string; about: string; body: string } {
   const [, head = "", body = md] = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(md) ?? [];
   const field = (key: string) => {
-    const [, first = "", more = ""] = new RegExp(`^${key}:[ \\t]*(.*)((?:\\r?\\n[ \\t]+.*)*)`, "m").exec(head) ?? [];
-    return `${/^[>|][+-]?\s*$/.test(first) ? "" : first} ${more}`.replace(/\s+/g, " ").trim().replace(/^(["'])(.*)\1$/, "$2");
+    const [, first = "", more = ""] = new RegExp(`^${key}:[ \\t]*(.*)((?:\\r?\\n(?:[ \\t]+.*|(?=\\r?\\n[ \\t\\r\\n])))*)`, "m").exec(head) ?? [];
+    return `${/^[>|][+-]?\s*$/.test(first) ? "" : first} ${more}`.replace(/\s+/g, " ").trim().replace(/^(["'])(.*)\1$/, "$2").trim();
   };
   return { name: field("name"), about: field("description"), body };
+}
+
+/**
+ * A description in its natural parts, in its author's own words: what it does, more about that, and when to use it.
+ * Most are written for Claude as one long block, "Does this. Use when that."
+ */
+export function arranged(about: string): { does: string; more: string; when: string } {
+  const plain = about.replace(/\*\*|`/g, "").replace(/\s+/g, " ").trim();
+  // A sentence ends before a capital, a quote or a bracket, but not after "e.g." and the like.
+  const said = plain.split(/(?<=[.!?]["')]?)(?<!\b(?:e\.g|i\.e|etc|vs|incl|approx)\.) (?=["'(]?[\p{Lu}\d/])|(?<=[。！？])/u).map((s) => s.trim()).filter(Boolean);
+  const from = said.findIndex((s, i) => i > 0 && /^\W*(use (this|it|when|whenever|for|if|after|before|on|in|to|also|only)\b|used (for|when)|useful (for|when)|trigger|invoke|activate|when(ever)? |should be used|this skill should be used|触发|適用|适用)/i.test(s));
+  const end = from < 0 ? said.length : from;
+  return { does: said[0] ?? "", more: said.slice(1, end).join(" "), when: said.slice(end).join(" ") };
+}
+
+/** The text without a first heading that only says the name again. */
+export function untitled(body: string, name: string): string {
+  const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\d]/gu, "").replace(/skill$/, "");
+  const [all, title] = /^\s*#\s+(.+?)[ \t]*#*\r?\n/.exec(body) ?? [];
+  return all && letters(title) === letters(name) ? body.slice(all.length) : body;
 }
 
 /** Skills in Claude's own folder, however they got there. */
