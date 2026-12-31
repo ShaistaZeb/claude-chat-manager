@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- New name, Chat Manager for Claude Code (it was Kettle), and a new icon. Settings now start with `claudeChats.`
+- A Skills tab: search the skills listed on skillsclaude.org together with your own marketplaces, and read about one in the editor before you add it
+- Clean-up also finds browser caches, old test browsers, old logs, old versions, backup copies, and pictures and videos Claude made that nothing uses
+
 ## 1.2.0
 
 - The panel is divided into Needs you, Running, Finished and Idle. Sections fold, and Idle starts closed

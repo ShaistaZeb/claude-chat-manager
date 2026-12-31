@@ -1,6 +1,8 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
+import { Worker } from "worker_threads";
+import type { Made } from "./made";
 import { chats } from "./probe";
 import { claudeHome, openPaths, Proc, processes } from "./system";
 
@@ -18,6 +20,8 @@ export interface Pile {
   title: string;
   /** Goes to the Trash, because it could hold something of the person's. The rest is deleted. */
   trash?: boolean;
+  /** Not ticked at first, because only the person can say whether it is still wanted. */
+  ask?: boolean;
   items: Item[];
   browsers?: number[];
 }
@@ -28,6 +32,9 @@ export interface Where {
   /** Where test browsers put their profiles. */
   profiles: string[];
   keep: string[];
+  /** The person's own folder, and where this system keeps caches. */
+  user: string;
+  cache: string;
 }
 
 export function where(keep: string[] = []): Where {
@@ -37,6 +44,9 @@ export function where(keep: string[] = []): Where {
     home: claudeHome(),
     temp: real(path.join(base, windows ? "claude" : `claude-${process.getuid!()}`)),
     profiles: [...new Set([os.tmpdir(), ...(windows ? [] : ["/tmp"])].map(real))],
+    user: os.homedir(),
+    cache: windows ? process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local")
+      : process.platform === "darwin" ? path.join(os.homedir(), "Library", "Caches") : process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"),
     keep: keep.map((k) => real(k.replace(/^~(?=$|[\\/])/, os.homedir()))),
   };
 }
@@ -74,6 +84,74 @@ async function idle(p: string, before: number): Promise<number | undefined> {
   return bytes;
 }
 
+/** Compares versions such as 2.1.9 and 2.1.10, or mac_arm-131.0.1 and mac_arm-131.0.2. */
+export const newer = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
+
+/** Versions of Claude Code older than the one in use, and of plugins nothing points to any more. */
+async function oldPrograms(at: Where): Promise<{ claude: string[]; plugins: string[] }> {
+  const versions = path.join(at.user, ".local", "share", "claude", "versions");
+  const now = real(path.join(at.user, ".local", "bin", "claude"));
+  const known = path.dirname(now) === real(versions); // otherwise it cannot be told which one is in use
+  const claude = known ? (await list(versions)).filter((v) => newer(path.basename(v), path.basename(now)) < 0) : [];
+  let used: Set<string>;
+  try {
+    const all = Object.values<any>(JSON.parse(await fs.promises.readFile(path.join(at.home, "plugins", "installed_plugins.json"), "utf8")).plugins).flat();
+    used = new Set(all.map((p) => real(p.installPath)));
+  } catch {
+    return { claude, plugins: [] };
+  }
+  const deeper = async (dirs: string[]) => (await Promise.all(dirs.map(list))).flat();
+  const plugins = (await deeper(await deeper(await list(path.join(at.home, "plugins", "cache"))))).filter((v) => /^\d/.test(path.basename(v)) && !used.has(real(v)));
+  return { claude, plugins };
+}
+
+/** Browsers downloaded for tests of which a newer one is there too. */
+async function oldBrowsers(at: Where): Promise<string[]> {
+  const puppeteer = (await Promise.all((await list(path.join(at.user, ".cache", "puppeteer"))).map(list))).flat();
+  const kinds = new Map<string, string[]>();
+  for (const p of [...(await list(path.join(at.cache, "ms-playwright"))), ...puppeteer]) {
+    const kind = /^([a-z_\d]+)-\d[\d.]*$/i.exec(path.basename(p))?.[1];
+    if (kind) kinds.set(path.dirname(p) + kind, [...(kinds.get(path.dirname(p) + kind) ?? []), p]);
+  }
+  return [...kinds.values()].flatMap((k) => k.sort((a, b) => newer(path.basename(a), path.basename(b))).slice(0, -1));
+}
+
+/** Profiles that test browsers use again and again. They hold sign-ins, so only what the browser can fetch again goes. */
+async function profileCaches(at: Where, busy: (profile: string) => boolean): Promise<string[]> {
+  const mcp = (await list(path.join(at.cache, "ms-playwright"))).filter((p) => path.basename(p).startsWith("mcp-"));
+  const all = [...(await list(at.home)), ...mcp, ...(await list(path.join(at.cache, "ms-playwright-mcp"))), ...(await list(path.join(at.user, ".cache", "chrome-devtools-mcp")))];
+  const profiles = all.filter((p) => fs.existsSync(path.join(p, "Local State")) && !busy(p));
+  const inside = await Promise.all(profiles.map(async (p) => {
+    const people = (await list(p)).filter((d) => /^(Default|Profile \d+)$/.test(path.basename(d)));
+    return [
+      ...people.flatMap((d) => ["Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache"].map((n) => path.join(d, n))),
+      ...["GrShaderCache", "ShaderCache", "GraphiteDawnCache", "component_crx_cache", "extensions_crx_cache"].map((n) => path.join(p, n)),
+    ];
+  }));
+  return inside.flat().filter((p) => fs.existsSync(p));
+}
+
+/** Copies of Claude's settings but for the newest, and kept file versions of chats that no longer exist. */
+async function oldCopies(at: Where): Promise<string[]> {
+  const settings = (await list(path.join(at.home, "backups"))).filter((p) => /^\.claude\.json\./.test(path.basename(p))).sort(newer).slice(0, -1);
+  const logs = (await Promise.all((await list(path.join(at.home, "projects"))).map(list))).flat().filter((p) => p.endsWith(".jsonl"));
+  const there = new Set(logs.map((p) => path.basename(p, ".jsonl")));
+  const history = there.size ? (await list(path.join(at.home, "file-history"))).filter((p) => !there.has(path.basename(p))) : [];
+  return [...settings, ...history];
+}
+
+/** Pictures, videos and backup copies Claude made. Which command made what does not change, so it is looked up once per list. */
+let proof: Made[] = [];
+function madeByClaude(at: Where): Promise<Made[]> {
+  const never = [at.home, at.temp, at.cache, ...["Library", "AppData", ".Trash", ".cache", ".local"].map((d) => path.join(at.user, d))];
+  return new Promise((ok) => {
+    const w = new Worker(path.join(__dirname, "madeWorker.js"), { workerData: { logs: path.join(at.home, "projects"), home: at.user, never } });
+    w.once("message", (m: Made[]) => ok(m));
+    w.once("error", () => ok([]));
+    w.once("exit", () => ok([]));
+  });
+}
+
 /** Browsers a chat started for testing whose chat has since closed. Never the person's own browser. */
 export function strayBrowsers(procs: Map<number, Proc>): Proc[] {
   const test = /--(user-data-dir|profile)[= ]\S*(\/T\/|\/tmp\/|\/\.claude\/|ms-playwright|puppeteer|playwright)/;
@@ -89,7 +167,8 @@ export function strayBrowsers(procs: Map<number, Proc>): Proc[] {
   });
 }
 
-export async function find(at: Where, now = Date.now()): Promise<Pile[]> {
+export async function find(at: Where, now = Date.now(), again = false): Promise<Pile[]> {
+  const making = again ? Promise.resolve(proof) : madeByClaude(at);
   const live = chats();
   const ids = new Set(live.map((s) => s.sessionId));
   // Nothing an open chat made or touched can be older than the chat itself.
@@ -117,6 +196,15 @@ export async function find(at: Where, now = Date.now()): Promise<Pile[]> {
     .filter((p) => /^(puppeteer_dev_\w+_profile-|playwright_\w+dev_profile-)/.test(path.basename(p)))
     .filter((p) => ![...(procs?.values() ?? [])].some((x) => x.command.includes(path.basename(p))));
 
+  const running = (p: string) => inUse(p) || [...(procs?.values() ?? [])].some((x) => x.command.includes(p));
+  const [programs, browsers, caches, copies] = await Promise.all([oldPrograms(at), oldBrowsers(at), profileCaches(at, running), oldCopies(at)]);
+  const closed = async (dir: string) => (await list(path.join(at.home, dir))).filter((p) => !ids.has(path.basename(p).replace(/\.\w+$/, "")));
+  const logs = (await Promise.all((await list(path.join(at.cache, "claude-cli-nodejs"))).map(list))).flat();
+  proof = await making;
+  const mine = proof.filter((m) => !ids.has(m.chat));
+  const media = new Map<string, string[]>();
+  for (const m of mine) if (!m.backup) media.set(m.root, [...(media.get(m.root) ?? []), m.path]);
+
   const piles: Pile[] = [
     {
       title: "Work folders of closed chats",
@@ -125,7 +213,7 @@ export async function find(at: Where, now = Date.now()): Promise<Pile[]> {
     {
       title: "Claude's old temp files",
       items: [
-        ...(await pick([...loose, ...(await list(path.join(at.temp, "bash-edit-diff"))), ...inHome.filter((p) => /\.tmp\./.test(path.basename(p)))], now - DAY)),
+        ...(await pick([...loose, ...(await list(path.join(at.temp, "bash-edit-diff"))), ...[...inHome, ...(await list(path.join(at.home, "plugins")))].filter((p) => /\.tmp\./.test(path.basename(p)))], now - DAY)),
         ...(await pick([
           ...(await list(path.join(at.home, "shell-snapshots"))).filter((p) => /^snapshot-.*\.sh$/.test(path.basename(p))),
           ...(await list(path.join(at.home, "session-env"))).filter((p) => !ids.has(path.basename(p))),
@@ -133,6 +221,13 @@ export async function find(at: Where, now = Date.now()): Promise<Pile[]> {
       ],
     },
     { title: "Browser profiles left by tests", trash: true, items: await pick(profiles, now - HOUR) },
+    { title: "Caches of test browsers", items: await pick(caches, now - HOUR) },
+    { title: "Old logs and pasted pictures of closed chats", items: await pick([...logs, ...(await closed("debug")), ...(await closed("image-cache"))], week) },
+    { title: "Old versions of Claude Code and plugins", items: [...(await pick(programs.claude, now - DAY)), ...(await pick(programs.plugins, week))] },
+    { title: "Old backup copies", trash: true, items: await pick([...copies, ...mine.filter((m) => m.backup).map((m) => m.path)], now - DAY) },
+    { title: "Older test browsers", ask: true, items: await pick(browsers, now - DAY) },
+    ...(await Promise.all([...media].map(async ([root, paths]) => (
+      { title: `Pictures and videos Claude made in ${path.basename(root)}`, trash: true, ask: true, items: await pick(paths, now - DAY) })))),
     { title: "Test browsers still open", items: [], browsers: strayBrowsers(procs ?? new Map()).map((p) => p.pid) },
   ];
   return piles.filter((p) => p.items.length || p.browsers?.length);
@@ -147,7 +242,7 @@ export interface Cleared {
 
 /** Clears the chosen piles. Everything is looked at again first, and anything in use by now is kept. */
 export async function clear(piles: Pile[], at: Where, toTrash: (p: string) => PromiseLike<void>): Promise<Cleared> {
-  const now = await find(at);
+  const now = await find(at, Date.now(), true);
   const still = new Map(now.flatMap((p) => p.items.map((i) => [i.path, i])));
   const stray = new Set(now.flatMap((p) => p.browsers ?? []));
   const done: Cleared = { bytes: 0, trashed: 0, kept: 0, browsers: 0 };

@@ -1,8 +1,8 @@
 {
-  "name": "kettle",
-  "displayName": "Kettle",
-  "description": "See how far your Claude Code chats are, hear when they need you, find old chats, and keep a restart from killing long jobs.",
-  "version": "1.2.0",
+  "name": "claude-chat-manager",
+  "displayName": "Chat Manager for Claude Code",
+  "description": "See what your Claude Code chats are doing, hear when they need you, find old chats, add skills, clean up leftovers, and keep a restart from stopping long jobs.",
+  "version": "1.3.0",
   "publisher": "zeb",
   "license": "MIT",
   "private": true,
@@ -23,54 +23,53 @@
   "contributes": {
     "commands": [
       {
-        "command": "kettle.show",
+        "command": "claudeChats.show",
         "title": "Show Progress",
-        "category": "Kettle"
+        "category": "Claude Chats"
       },
       {
-        "command": "kettle.find",
+        "command": "claudeChats.find",
         "title": "Find a Chat",
-        "category": "Kettle"
+        "category": "Claude Chats"
       },
       {
-        "command": "kettle.soundOff",
+        "command": "claudeChats.soundOff",
         "title": "Turn Sounds Off",
-        "category": "Kettle",
+        "category": "Claude Chats",
         "icon": "$(unmute)"
       },
       {
-        "command": "kettle.soundOn",
+        "command": "claudeChats.soundOn",
         "title": "Turn Sounds On",
-        "category": "Kettle",
+        "category": "Claude Chats",
         "icon": "$(mute)"
       },
       {
-        "command": "kettle.cleanUp",
+        "command": "claudeChats.cleanUp",
         "title": "Clean Up Leftovers",
-        "category": "Kettle",
+        "category": "Claude Chats",
         "icon": "$(trash)"
       },
       {
-        "command": "kettle.add",
-        "title": "Add Skills and Plugins",
-        "category": "Kettle",
-        "icon": "$(extensions)"
+        "command": "claudeChats.add",
+        "title": "Find Skills and Plugins",
+        "category": "Claude Chats"
       }
     ],
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "kettle",
-          "title": "Kettle",
+          "id": "claudeChats",
+          "title": "Claude Chats",
           "icon": "media/icon.svg"
         }
       ]
     },
     "views": {
-      "kettle": [
+      "claudeChats": [
         {
-          "id": "kettle.view",
-          "name": "Kettle",
+          "id": "claudeChats.view",
+          "name": "Claude Chats",
           "type": "webview",
           "icon": "media/icon.svg"
         }
@@ -79,41 +78,36 @@
     "menus": {
       "view/title": [
         {
-          "command": "kettle.add",
-          "when": "view == kettle.view",
-          "group": "navigation@2"
-        },
-        {
-          "command": "kettle.cleanUp",
-          "when": "view == kettle.view",
+          "command": "claudeChats.cleanUp",
+          "when": "view == claudeChats.view",
           "group": "navigation@3"
         },
         {
-          "command": "kettle.soundOff",
-          "when": "view == kettle.view && config.kettle.sound != off",
+          "command": "claudeChats.soundOff",
+          "when": "view == claudeChats.view && config.claudeChats.sound != off",
           "group": "navigation@4"
         },
         {
-          "command": "kettle.soundOn",
-          "when": "view == kettle.view && config.kettle.sound == off",
+          "command": "claudeChats.soundOn",
+          "when": "view == claudeChats.view && config.claudeChats.sound == off",
           "group": "navigation@4"
         }
       ],
       "commandPalette": [
         {
-          "command": "kettle.soundOff",
-          "when": "config.kettle.sound != off"
+          "command": "claudeChats.soundOff",
+          "when": "config.claudeChats.sound != off"
         },
         {
-          "command": "kettle.soundOn",
-          "when": "config.kettle.sound == off"
+          "command": "claudeChats.soundOn",
+          "when": "config.claudeChats.sound == off"
         }
       ]
     },
     "configuration": {
-      "title": "Kettle",
+      "title": "Claude Chats",
       "properties": {
-        "kettle.sound": {
+        "claudeChats.sound": {
           "type": "string",
           "default": "all",
           "enum": [
@@ -130,7 +124,7 @@
           "order": 1,
           "scope": "application"
         },
-        "kettle.volume": {
+        "claudeChats.volume": {
           "type": "number",
           "default": 0.6,
           "minimum": 0.1,
@@ -139,13 +133,13 @@
           "order": 2,
           "scope": "application"
         },
-        "kettle.restartWarning": {
+        "claudeChats.restartWarning": {
           "type": "boolean",
           "default": true,
           "order": 3,
           "description": "Ask before a reload, close or quit that would stop work Claude is doing."
         },
-        "kettle.keep": {
+        "claudeChats.keep": {
           "type": "array",
           "items": {
             "type": "string"
@@ -158,456 +152,456 @@
       }
     },
     "icons": {
-      "kettle-bar-00": {
-        "description": "Kettle loader",
+      "claude-chats-bar-00": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E000"
         }
       },
-      "kettle-bar-01": {
-        "description": "Kettle loader",
+      "claude-chats-bar-01": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E001"
         }
       },
-      "kettle-bar-02": {
-        "description": "Kettle loader",
+      "claude-chats-bar-02": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E002"
         }
       },
-      "kettle-bar-03": {
-        "description": "Kettle loader",
+      "claude-chats-bar-03": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E003"
         }
       },
-      "kettle-bar-04": {
-        "description": "Kettle loader",
+      "claude-chats-bar-04": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E004"
         }
       },
-      "kettle-bar-05": {
-        "description": "Kettle loader",
+      "claude-chats-bar-05": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E005"
         }
       },
-      "kettle-bar-06": {
-        "description": "Kettle loader",
+      "claude-chats-bar-06": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E006"
         }
       },
-      "kettle-bar-07": {
-        "description": "Kettle loader",
+      "claude-chats-bar-07": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E007"
         }
       },
-      "kettle-bar-08": {
-        "description": "Kettle loader",
+      "claude-chats-bar-08": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E008"
         }
       },
-      "kettle-bar-09": {
-        "description": "Kettle loader",
+      "claude-chats-bar-09": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E009"
         }
       },
-      "kettle-bar-10": {
-        "description": "Kettle loader",
+      "claude-chats-bar-10": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E00A"
         }
       },
-      "kettle-bar-11": {
-        "description": "Kettle loader",
+      "claude-chats-bar-11": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E00B"
         }
       },
-      "kettle-bar-12": {
-        "description": "Kettle loader",
+      "claude-chats-bar-12": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E00C"
         }
       },
-      "kettle-bar-13": {
-        "description": "Kettle loader",
+      "claude-chats-bar-13": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E00D"
         }
       },
-      "kettle-bar-14": {
-        "description": "Kettle loader",
+      "claude-chats-bar-14": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E00E"
         }
       },
-      "kettle-bar-15": {
-        "description": "Kettle loader",
+      "claude-chats-bar-15": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E00F"
         }
       },
-      "kettle-bar-16": {
-        "description": "Kettle loader",
+      "claude-chats-bar-16": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E010"
         }
       },
-      "kettle-bar-17": {
-        "description": "Kettle loader",
+      "claude-chats-bar-17": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E011"
         }
       },
-      "kettle-bar-18": {
-        "description": "Kettle loader",
+      "claude-chats-bar-18": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E012"
         }
       },
-      "kettle-bar-19": {
-        "description": "Kettle loader",
+      "claude-chats-bar-19": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E013"
         }
       },
-      "kettle-bar-20": {
-        "description": "Kettle loader",
+      "claude-chats-bar-20": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E014"
         }
       },
-      "kettle-bar-21": {
-        "description": "Kettle loader",
+      "claude-chats-bar-21": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E015"
         }
       },
-      "kettle-bar-22": {
-        "description": "Kettle loader",
+      "claude-chats-bar-22": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E016"
         }
       },
-      "kettle-bar-23": {
-        "description": "Kettle loader",
+      "claude-chats-bar-23": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E017"
         }
       },
-      "kettle-bar-24": {
-        "description": "Kettle loader",
+      "claude-chats-bar-24": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E018"
         }
       },
-      "kettle-bar-25": {
-        "description": "Kettle loader",
+      "claude-chats-bar-25": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E019"
         }
       },
-      "kettle-bar-26": {
-        "description": "Kettle loader",
+      "claude-chats-bar-26": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E01A"
         }
       },
-      "kettle-bar-27": {
-        "description": "Kettle loader",
+      "claude-chats-bar-27": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E01B"
         }
       },
-      "kettle-bar-28": {
-        "description": "Kettle loader",
+      "claude-chats-bar-28": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E01C"
         }
       },
-      "kettle-bar-29": {
-        "description": "Kettle loader",
+      "claude-chats-bar-29": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E01D"
         }
       },
-      "kettle-bar-30": {
-        "description": "Kettle loader",
+      "claude-chats-bar-30": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E01E"
         }
       },
-      "kettle-bar-31": {
-        "description": "Kettle loader",
+      "claude-chats-bar-31": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E01F"
         }
       },
-      "kettle-bar-32": {
-        "description": "Kettle loader",
+      "claude-chats-bar-32": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E020"
         }
       },
-      "kettle-bar-33": {
-        "description": "Kettle loader",
+      "claude-chats-bar-33": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E021"
         }
       },
-      "kettle-bar-34": {
-        "description": "Kettle loader",
+      "claude-chats-bar-34": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E022"
         }
       },
-      "kettle-bar-35": {
-        "description": "Kettle loader",
+      "claude-chats-bar-35": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E023"
         }
       },
-      "kettle-bar-36": {
-        "description": "Kettle loader",
+      "claude-chats-bar-36": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E024"
         }
       },
-      "kettle-bar-37": {
-        "description": "Kettle loader",
+      "claude-chats-bar-37": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E025"
         }
       },
-      "kettle-bar-38": {
-        "description": "Kettle loader",
+      "claude-chats-bar-38": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E026"
         }
       },
-      "kettle-bar-39": {
-        "description": "Kettle loader",
+      "claude-chats-bar-39": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E027"
         }
       },
-      "kettle-bar-40": {
-        "description": "Kettle loader",
+      "claude-chats-bar-40": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E028"
         }
       },
-      "kettle-run-00": {
-        "description": "Kettle loader",
+      "claude-chats-run-00": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E100"
         }
       },
-      "kettle-run-01": {
-        "description": "Kettle loader",
+      "claude-chats-run-01": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E101"
         }
       },
-      "kettle-run-02": {
-        "description": "Kettle loader",
+      "claude-chats-run-02": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E102"
         }
       },
-      "kettle-run-03": {
-        "description": "Kettle loader",
+      "claude-chats-run-03": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E103"
         }
       },
-      "kettle-run-04": {
-        "description": "Kettle loader",
+      "claude-chats-run-04": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E104"
         }
       },
-      "kettle-run-05": {
-        "description": "Kettle loader",
+      "claude-chats-run-05": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E105"
         }
       },
-      "kettle-run-06": {
-        "description": "Kettle loader",
+      "claude-chats-run-06": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E106"
         }
       },
-      "kettle-run-07": {
-        "description": "Kettle loader",
+      "claude-chats-run-07": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E107"
         }
       },
-      "kettle-run-08": {
-        "description": "Kettle loader",
+      "claude-chats-run-08": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E108"
         }
       },
-      "kettle-run-09": {
-        "description": "Kettle loader",
+      "claude-chats-run-09": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E109"
         }
       },
-      "kettle-run-10": {
-        "description": "Kettle loader",
+      "claude-chats-run-10": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E10A"
         }
       },
-      "kettle-run-11": {
-        "description": "Kettle loader",
+      "claude-chats-run-11": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E10B"
         }
       },
-      "kettle-run-12": {
-        "description": "Kettle loader",
+      "claude-chats-run-12": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E10C"
         }
       },
-      "kettle-run-13": {
-        "description": "Kettle loader",
+      "claude-chats-run-13": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E10D"
         }
       },
-      "kettle-run-14": {
-        "description": "Kettle loader",
+      "claude-chats-run-14": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E10E"
         }
       },
-      "kettle-run-15": {
-        "description": "Kettle loader",
+      "claude-chats-run-15": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E10F"
         }
       },
-      "kettle-run-16": {
-        "description": "Kettle loader",
+      "claude-chats-run-16": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E110"
         }
       },
-      "kettle-run-17": {
-        "description": "Kettle loader",
+      "claude-chats-run-17": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E111"
         }
       },
-      "kettle-run-18": {
-        "description": "Kettle loader",
+      "claude-chats-run-18": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E112"
         }
       },
-      "kettle-run-19": {
-        "description": "Kettle loader",
+      "claude-chats-run-19": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E113"
         }
       },
-      "kettle-run-20": {
-        "description": "Kettle loader",
+      "claude-chats-run-20": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E114"
         }
       },
-      "kettle-run-21": {
-        "description": "Kettle loader",
+      "claude-chats-run-21": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E115"
         }
       },
-      "kettle-run-22": {
-        "description": "Kettle loader",
+      "claude-chats-run-22": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E116"
         }
       },
-      "kettle-run-23": {
-        "description": "Kettle loader",
+      "claude-chats-run-23": {
+        "description": "Claude Chats loader",
         "default": {
           "fontPath": "./media/loader.woff",
           "fontCharacter": "\\E117"
@@ -625,9 +619,9 @@
     "compile": "tsc -p .",
     "test": "npm run compile && node --test test/*.test.js",
     "look": "npm run compile && node test/look.js",
-    "build": "esbuild src/extension.ts src/searchWorker.ts --bundle --platform=node --target=node18 --external:vscode --outdir=dist --minify",
+    "build": "esbuild src/extension.ts src/searchWorker.ts src/madeWorker.ts --bundle --platform=node --target=node18 --external:vscode --outdir=dist --minify",
     "vscode:prepublish": "tsc -p . --noEmit && npm run build",
-    "package": "npx @vscode/vsce package --allow-missing-repository --no-rewrite-relative-links --out kettle.vsix"
+    "package": "npx @vscode/vsce package --allow-missing-repository --no-rewrite-relative-links --out chat-manager.vsix"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
@@ -643,8 +637,9 @@
   "keywords": [
     "claude",
     "claude code",
+    "chats",
+    "skills",
     "progress",
-    "notification",
-    "agent"
+    "notification"
   ]
 }

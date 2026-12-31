@@ -1,6 +1,7 @@
 const vscode = acquireVsCodeApi();
 const $ = (id) => document.getElementById(id);
-const [q, now, hits, say] = [$("q"), $("now"), $("hits"), $("say")];
+const [q, now, hits, shelf, say] = [$("q"), $("now"), $("hits"), $("shelf"), $("say")];
+const tabs = [...document.querySelectorAll("[data-tab]")];
 
 function el(tag, cls, ...inside) {
   const e = document.createElement(tag);
@@ -31,8 +32,9 @@ function arrange(parent, children) {
 // Which sections are folded away is remembered from one day to the next.
 const folded = { idle: true, ...vscode.getState()?.folded };
 
+/** A part of the panel that folds, drawn like the editor's own. */
 function section(g) {
-  const n = keep(`group/${g.id}`, () => {
+  return keep(`group/${g.id}`, () => {
     const count = el("span", "count"), inside = el("div", "inside"), body = el("div", "body", inside);
     const head = el("button", "head", $("arrow").content.cloneNode(true), el("span", "cut", g.name), count);
     const root = el("section", "group", head, body);
@@ -48,8 +50,12 @@ function section(g) {
       fold();
     };
     fold();
-    return { root, count, inside };
+    return { root, count, inside, stays: ["added", "yours", "site"].includes(g.id) };
   });
+}
+
+function group(g) {
+  const n = section(g);
   put(n.count, String(g.chats.length));
   arrange(n.inside, g.chats.map(chat));
   return n.root;
@@ -105,36 +111,66 @@ let screen;
 function showChats() {
   if (!screen) return;
   kept.forEach((n) => (n.used = false));
-  const parts = screen.groups.map(section);
+  const parts = screen.groups.map(group);
   arrange(now, parts);
-  for (const [k, n] of kept) if (!n.used) kept.delete(k);
-  if (!q.value.trim()) put(say, parts.length ? "" : "No Claude chats are open.");
+  for (const [k, n] of kept) if (!n.used && !n.stays) kept.delete(k);
+  if (tab === "chats" && !q.value.trim()) put(say, parts.length ? "" : "No Claude chats are open.");
 }
 
-/* ---- Search ---- */
+/* ---- Tabs and the search box ---- */
 
+let tab = "chats";
+const typed = { chats: "", skills: "" };
+const ASK = { chats: "Search your chats", skills: "Search skills and plugins" };
 let asked = 0;
 let picked = 0;
 let slow;
 
+/** What the arrow keys move through: everything found that is not folded away. */
+const found = () => [...(tab === "chats" ? hits : shelf).querySelectorAll(".hit")].filter((h) => !h.closest(".folded"));
+
+function open(to) {
+  tab = to;
+  for (const t of tabs) {
+    t.setAttribute("aria-selected", String(t.dataset.tab === tab));
+    t.tabIndex = t.dataset.tab === tab ? 0 : -1;
+  }
+  q.value = typed[tab];
+  q.placeholder = ASK[tab];
+  q.setAttribute("aria-label", ASK[tab]);
+  q.setAttribute("aria-controls", tab === "chats" ? "hits" : "shelf");
+  find(true);
+}
+for (const t of tabs) {
+  t.onclick = () => open(t.dataset.tab);
+  t.onkeydown = (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    open(tab === "chats" ? "skills" : "chats");
+    tabs.find((x) => x.dataset.tab === tab).focus();
+  };
+}
+
 function find(fresh) {
   const query = q.value.trim();
+  typed[tab] = q.value;
   $("clear").hidden = !q.value;
   clearTimeout(slow);
   asked++;
-  now.hidden = Boolean(query);
-  if (!query) {
+  now.hidden = tab !== "chats" || Boolean(query);
+  hits.hidden = true;
+  shelf.hidden = tab !== "skills" || !shelf.children.length;
+  vscode.postMessage({ typed, tab, find: query, n: asked, fresh });
+  if (tab === "chats" && !query) {
     hits.replaceChildren();
-    hits.hidden = true;
     q.setAttribute("aria-expanded", "false");
     q.removeAttribute("aria-activedescendant");
     put(say);
     showChats();
-    vscode.postMessage({ find: "" });
     return;
   }
-  slow = setTimeout(() => put(say, "Searching"), 250);
-  vscode.postMessage({ find: query, n: asked, fresh });
+  if (tab === "chats") hits.hidden = !hits.children.length;
+  put(say);
+  slow = setTimeout(() => put(say, tab === "chats" ? "Searching" : "Getting the list of skills"), 400);
 }
 
 /** The text with the words that were searched for picked out. */
@@ -144,41 +180,75 @@ function marked(text, words) {
   return text.split(any).map((t, i) => (i % 2 ? el("mark", "", t) : t));
 }
 
-function showHits({ n, list, error }) {
-  if (n !== asked) return;
-  clearTimeout(slow);
+function hit(id, message, ...inside) {
+  const root = el("div", "hit", ...inside);
+  root.id = id;
+  root.setAttribute("role", "option");
+  root.onclick = () => {
+    pick(found().indexOf(root));
+    vscode.postMessage(message);
+  };
+  return root;
+}
+
+function showHits({ list, error }) {
   put(say, error ?? (list.length ? "" : "Nothing found. Try fewer words."));
   hits.replaceChildren(...list.map((h, i) => {
     const cut = el("div", "cut", ...marked(h.title, h.words));
-    const root = el("div", "hit", cut, el("div", "said", h.you ? "You: " : "", ...marked(h.text, h.words)), el("div", "where", el("span", "folder", h.folder), el("span", "", h.when)));
     cut.title = h.title;
-    root.id = `hit-${i}`;
-    root.setAttribute("role", "option");
-    root.onclick = () => vscode.postMessage({ chat: h.id });
-    return root;
+    return hit(`hit-${i}`, { chat: h.id }, cut, el("div", "said", h.you ? "You: " : "", ...marked(h.text, h.words)), el("div", "where", el("span", "folder", h.folder), el("span", "", h.when)));
   }));
   hits.hidden = !list.length;
-  q.setAttribute("aria-expanded", String(list.length > 0));
+}
+
+function showShelf({ groups }) {
+  const words = q.value.trim().split(/\s+/).filter(Boolean);
+  put(say, groups.length ? "" : "Nothing found. Try fewer words.");
+  shelf.replaceChildren(...groups.map((g) => {
+    const s = section(g);
+    s.inside.replaceChildren(
+      ...g.items.map((i) => {
+        const cut = el("div", "cut", ...marked(i.name, words));
+        cut.title = i.name;
+        return hit(`skill-${i.id}`, { skill: i.id }, cut, ...(i.about ? [el("div", "said", ...marked(i.about, words))] : []));
+      }),
+      ...(g.note ? [el("p", "note", g.note)] : []),
+    );
+    put(s.count, g.count.toLocaleString());
+    return s.root;
+  }));
+  shelf.hidden = !groups.length;
+}
+
+function answer(data) {
+  if (data.n !== asked) return;
+  clearTimeout(slow);
+  if (data.shelf) showShelf(data.shelf);
+  else showHits(data);
+  q.setAttribute("aria-expanded", String(found().length > 0));
   scrollTo(0, 0);
-  pick(0);
+  // Nothing is picked before anything is typed: the list is then just there to look through.
+  if (q.value.trim()) pick(0);
 }
 
 function pick(i) {
-  const all = hits.children;
+  const all = found();
+  for (const h of document.querySelectorAll('.hit[aria-selected="true"]')) h.setAttribute("aria-selected", "false");
   if (!all.length) return q.removeAttribute("aria-activedescendant");
   picked = Math.max(0, Math.min(all.length - 1, i));
-  [...all].forEach((h, k) => h.setAttribute("aria-selected", String(k === picked)));
+  all[picked].setAttribute("aria-selected", "true");
   q.setAttribute("aria-activedescendant", all[picked].id);
   if (i) all[picked].scrollIntoView({ block: "nearest" });
 }
+const isPicked = () => found()[picked]?.getAttribute("aria-selected") === "true";
 
 q.addEventListener("input", () => find());
 q.addEventListener("focus", () => vscode.postMessage({ warm: true }));
 q.addEventListener("keydown", (e) => {
   if (e.isComposing) return;
-  if (e.key === "ArrowDown") pick(picked + 1);
+  if (e.key === "ArrowDown") pick(isPicked() ? picked + 1 : 0);
   else if (e.key === "ArrowUp") pick(picked - 1);
-  else if (e.key === "Enter") hits.children[picked]?.click();
+  else if (e.key === "Enter") isPicked() && found()[picked].click();
   else if (e.key === "Escape" && q.value) clear();
   else return;
   e.preventDefault();
@@ -194,11 +264,13 @@ window.addEventListener("message", ({ data }) => {
   if (data.groups) {
     screen = data;
     showChats();
-  } else if (data.list) showHits(data);
-  else if (data.query) {
-    q.value = data.query;
-    find(true);
+  } else if (data.n) answer(data);
+  else if (data.again) tab === "skills" && find();
+  else if (data.typed) {
+    Object.assign(typed, data.typed);
+    open(data.tab);
   } else if (data.focus) {
+    if (tab !== data.focus) open(data.focus);
     if (document.activeElement === q) vscode.postMessage({ warm: true });
     q.focus();
     q.select();

@@ -8,7 +8,7 @@ const { Library, search, near } = require("../out/search");
 
 const { serves } = require("../out/probe");
 
-const home = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "kettle-"));
+const home = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "claude-chats-"));
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 const job = (o) => ({ id: "j1", title: "Render", started: 1000, pid: 50, log: "", output: path.join(home, "none"), progress: { done: 12, total: 40, unit: "count" }, ...o });
 const chat = (o) => ({ id: "c1", name: "Room", pid: 40, cwd: "/w", own: true, busy: false, jobs: [], helpers: [], ...o });

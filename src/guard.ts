@@ -22,7 +22,7 @@ export class Guard {
   /** Taking over a built-in command is the only way to be asked first, so it is held only while something runs. */
   update(snap: Snapshot) {
     this.notes.write(snap);
-    const on = vscode.workspace.getConfiguration("kettle").get("restartWarning", true);
+    const on = vscode.workspace.getConfiguration("claudeChats").get("restartWarning", true);
     for (const [id, word] of Object.entries(ENDS)) {
       if (!on || !atRisk(snap, everyWindow(id)).length) this.release(id);
       else if (!this.held.has(id)) {

@@ -19,8 +19,13 @@ button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-off
 svg { display: block; width: 1.23em; height: 1.23em; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
 [hidden] { display: none !important; }
 
-/* Search */
-#find { position: sticky; top: 0; z-index: 1; padding: 0.3em 0 0.75em; background: var(--vscode-sideBar-background); }
+/* Tabs and search */
+#top { position: sticky; top: 0; z-index: 1; background: var(--vscode-sideBar-background); }
+#tabs { display: flex; gap: 1.1em; padding: 0 0.5em; }
+#tabs button { padding: 0.35em 0 0.4em; border-bottom: 1px solid transparent; color: var(--quiet); cursor: pointer; }
+#tabs button:hover { color: var(--vscode-foreground); }
+#tabs button[aria-selected="true"] { border-color: var(--vscode-panelTitle-activeBorder, var(--vscode-foreground)); color: var(--vscode-foreground); }
+#find { padding: 0.6em 0 0.75em; }
 #field { display: flex; align-items: center; gap: 0.45em; padding: 0 0.25em 0 0.5em; border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent)); border-radius: 0.35em; background: var(--vscode-input-background); color: var(--quiet); }
 #field:focus-within { border-color: var(--vscode-focusBorder); }
 #q { flex: 1; min-width: 0; padding: 0.22em 0; border: 0; outline: 0; background: none; color: var(--vscode-input-foreground); }
@@ -74,3 +79,11 @@ mark { background: none; color: var(--vscode-list-highlightForeground, var(--vsc
 .chat, .hit { animation: in 0.18s ease-out; }
 @keyframes in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .chat, .hit { animation: none; } .fill, .head svg, .body, .inside { transition: none; } }
+
+/* Skills and plugins: found things inside sections */
+#shelf .hit { padding-left: var(--in); padding-right: 0.4em; animation: none; }
+#shelf .inside > :last-child { margin-bottom: 0.7em; }
+#in-site .hit { padding-top: 0.25em; padding-bottom: 0.25em; }
+#in-site .hit .cut { font-weight: 400; }
+#shelf .said { margin: 0; color: var(--quiet); }
+.note { margin: 0.3em 0 0; padding: 0 0.4em 0 var(--in); color: var(--quiet); }

@@ -1,12 +1,10 @@
-# Kettle
+# Chat Manager for Claude Code
 
-Put Claude Code to work, go and do something else, and let Kettle tell you when it is ready.
-
-Kettle watches the Claude Code chats on your computer, whether they run in the editor or in a terminal.
+See what every Claude Code chat on your computer is doing, whether it runs in the editor or in a terminal, and be told when one needs you.
 
 ## Getting started
 
-Install it and open a Claude Code chat. There is nothing to set up. Everything is in the Kettle panel in the side bar, and in the Command Palette under "Kettle".
+Install it and open a Claude Code chat. There is nothing to set up. Everything is in the Claude Chats panel in the side bar, and in the Command Palette under "Claude Chats".
 
 ## How to use it
 
@@ -34,53 +32,62 @@ Two rising notes mean Claude has a question or needs a yes. One low note means i
 
 ![Reloading the window shows what is still running, and Cancel keeps it going](docs/restart.gif)
 
-Reloading, closing or quitting from inside the editor stops Claude's work, so Kettle says what would stop and asks first. If something was cut off anyway, it offers to ask Claude to carry on: the message is written for you, and you press send.
+Reloading, closing or quitting from inside the editor stops Claude's work, so you are shown what would stop and asked first. If something was cut off anyway, you are offered a way to ask Claude to carry on: the message is written for you, and you press send.
 
 ### Clean up leftovers
 
 ![Choosing what to clear, confirming, and seeing how much space came back](docs/clean.gif)
 
-1. Click the bin at the top of the panel. Kettle lists work folders of closed chats, old temp files, browser profiles left by tests, and test browsers nobody closed.
-2. Untick anything you want to keep. The list button on a row shows exactly what is in it.
-3. Say yes. Nothing goes before that, and anything that is in use, was changed in the last day, or belongs to an open chat is left alone.
+1. Click the bin at the top of the panel. It lists what Claude left behind:
+   - work folders of closed chats, and old temp files
+   - browser profiles and browser caches left by tests, old test browsers, and test browsers nobody closed
+   - old logs and pasted pictures of closed chats
+   - old versions of Claude Code and of its plugins
+   - old backup copies
+   - pictures, videos and sounds Claude made that nothing in the project uses
+2. Tick what should go. The list button on a row shows exactly what is in it. Pictures, videos and old test browsers are never ticked for you.
+3. Say yes. Nothing goes before that. Browser profiles, pictures, videos and backup copies go to the Trash, the rest is deleted.
 
-### Add skills and plugins
+Anything that is in use, was changed recently, or belongs to an open chat is left alone. Your own browser is never touched.
 
-![Searching for a plugin by what it does, and adding it](docs/plugins.gif)
+### Find skills and plugins
 
-1. Click the blocks at the top of the panel, and search by name or by what you need.
-2. Pick one and confirm. New chats will have it. Pick it again to remove it.
+![Searching for a skill, reading its description in the editor, then adding a plugin](docs/skills.gif)
 
-The list comes from the marketplaces you already have in Claude Code.
+1. Open the **Skills** tab and type a name or what you need. It searches what you have added, the marketplaces you have in Claude Code, and the skills listed on [skillsclaude.org](https://skillsclaude.org).
+2. Click one to read about it in the editor.
+3. Press **Add** for a plugin from your marketplaces, or **Remove** if you have it. For a skill from skillsclaude.org, press **Open on GitHub** and follow its author's instructions.
+
+skillsclaude.org does not let programs read its pages, so descriptions come from the author's repository on GitHub. Where none is known, you can open the skill's page on the site instead. That site shows adverts, and one of them looks like a robot check: do not press it.
 
 ## Settings
 
 | Setting | What it does |
 | --- | --- |
-| `kettle.sound` | When to make a sound: always, only when Claude needs you, or never |
-| `kettle.volume` | How loud |
-| `kettle.restartWarning` | Ask before a restart that would stop Claude's work |
-| `kettle.keep` | Files and folders that clean-up must never touch |
+| `claudeChats.sound` | When to make a sound: always, only when Claude needs you, or never |
+| `claudeChats.volume` | How loud |
+| `claudeChats.restartWarning` | Ask before a restart that would stop Claude's work |
+| `claudeChats.keep` | Files and folders that clean-up must never touch |
 
 ## Where it works
 
 | | macOS | Linux | Windows |
 | --- | --- | --- | --- |
-| Chats, sounds, search, plugins | Yes | Yes | Yes |
+| Chats, sounds, search, skills | Yes | Yes | Yes |
 | Background jobs | Yes | Yes | Yes, but a time left only if the job prints a count |
 | Restart warning | Yes | Yes | Yes |
 | Clean-up | Yes | Yes | Yes, except test browsers left open |
 
-Kettle is made and used on macOS. Linux and Windows are newer, so if something is off there, please report it.
+It is made and used on macOS. Linux and Windows are newer, so if something is off there, please report it.
 
-In a remote window (SSH, WSL, containers), install Kettle there too. It then shows a message instead of making a sound.
+In a remote window (SSH, WSL, containers), install it there too. It then shows a message instead of making a sound.
 
 ## Good to know
 
-- **Private.** Kettle reads files Claude Code keeps on your computer. It sends nothing anywhere. Only adding a plugin uses the internet, and Claude Code does that itself.
+- **Private.** Your chats never leave your computer, and neither does anything you search for. The internet is used only in the Skills tab: it fetches the lists of skills from skillsclaude.org and skills.sh at most once a day, gets a skill's description from GitHub when you choose it, and Claude Code itself fetches a plugin you add.
 - **Some ways out cannot be caught.** Editors do not let an extension stop the system's own Quit, the window's close button, "Restart Extensions" or "Restart to Update". After those you still get the offer to carry on.
 - **How it counts.** From the job's own output, such as `12/40`, `12 of 40` or `30%`, or from numbered files it is making. "In this step" means more may follow.
 - **How far back search goes.** Claude Code deletes chats after 30 days unless `cleanupPeriodDays` in its settings says otherwise.
-- **Updates.** Kettle depends on files Claude Code keeps for itself, so a Claude Code update can break a part of it until Kettle is updated.
+- **Updates.** This extension depends on files Claude Code keeps for itself, so a Claude Code update can break a part of it until the extension is updated too.
 
-Kettle is an independent project. It is not made or endorsed by Anthropic. Claude is a trademark of Anthropic.
+This is an independent project. It is not made or endorsed by Anthropic, skillsclaude.org or skills.sh. Claude is a trademark of Anthropic.

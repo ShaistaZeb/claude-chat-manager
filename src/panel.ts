@@ -1,18 +1,34 @@
 import * as vscode from "vscode";
 import type { Finder, Place } from "./find";
 import type { Snapshot } from "./probe";
+import type { Shelf } from "./shelf";
 import { screen } from "./words";
 
-/** The side panel: search on top, then the open chats in sections that fold, like the editor's own panels. */
+type Tab = "chats" | "skills";
+interface Heard {
+  ready?: boolean;
+  warm?: boolean;
+  typed?: Record<Tab, string>;
+  tab?: Tab;
+  find?: string;
+  fresh?: boolean;
+  n?: number;
+  chat?: string;
+  skill?: string;
+  open?: string;
+}
+
+/** The side panel: chats and skills, each with a search box over sections that fold like the editor's own. */
 export class Panel implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
   private last?: Snapshot;
   private found: Place[] = [];
-  private focusNext = false;
-  /** What was typed, put back when a hidden panel is shown again. */
-  private query = "";
+  private focusNext?: Tab;
+  /** Where the person was, put back when a hidden panel is shown again. */
+  private typed: Record<Tab, string> = { chats: "", skills: "" };
+  private tab: Tab = "chats";
 
-  constructor(private root: vscode.Uri, private finder: Finder, private opened: () => void) {}
+  constructor(private root: vscode.Uri, private finder: Finder, private shelf: Shelf, private opened: () => void) {}
 
   get visible() {
     return this.view?.visible ?? false;
@@ -24,35 +40,41 @@ export class Panel implements vscode.WebviewViewProvider {
   }
 
   /** Opens the panel with the cursor in the search box. */
-  async search() {
-    this.focusNext = true;
-    await vscode.commands.executeCommand("kettle.view.focus");
+  async search(tab: Tab) {
+    this.focusNext = tab;
+    await vscode.commands.executeCommand("claudeChats.view.focus");
     this.focus();
   }
 
   private focus() {
     if (!this.focusNext || !this.view) return;
     this.view.show(false);
-    this.send({ focus: true });
+    this.send({ focus: this.focusNext });
+  }
+
+  /** Something was added or removed. */
+  again() {
+    this.send({ again: true });
   }
 
   private send(m: object) {
     void this.view?.webview.postMessage(m);
   }
 
-  private async hear(m: { ready?: boolean; warm?: boolean; find?: string; fresh?: boolean; n?: number; chat?: string; open?: string }) {
+  private async hear(m: Heard) {
     if (m.ready) {
       if (this.last) this.show(this.last);
-      if (this.query) this.send({ query: this.query });
+      if (this.tab !== "chats" || this.typed.chats) this.send({ typed: this.typed, tab: this.tab });
       this.focus();
       this.opened();
     }
     if (m.warm) {
-      this.focusNext = false;
-      await this.finder.warm();
+      this.focusNext = undefined;
+      if (this.tab === "chats") await this.finder.warm();
     }
-    if (m.find !== undefined) this.query = m.find;
-    if (m.find) {
+    if (m.typed && m.tab) [this.typed, this.tab] = [m.typed, m.tab];
+    if (m.tab === "skills" && m.find !== undefined) this.send({ n: m.n, shelf: { groups: await this.shelf.look(m.find) } });
+    if (m.tab === "chats" && m.find) {
       try {
         const list = await this.finder.find(m.find, m.fresh);
         this.found = list;
@@ -61,6 +83,7 @@ export class Panel implements vscode.WebviewViewProvider {
         this.send({ n: m.n, list: [], error: `Search did not work: ${e instanceof Error ? e.message : e}` });
       }
     }
+    if (m.skill) await this.shelf.open(m.skill);
     // Only chats and logs we have shown can be opened, whatever the page asks for.
     if (m.chat) {
       const chat = this.found.find((c) => c.id === m.chat) ?? this.last?.sessions.filter((s) => s.id === m.chat).map((s) => ({ id: s.id, title: s.name, cwd: s.cwd }))[0];
@@ -87,11 +110,15 @@ export class Panel implements vscode.WebviewViewProvider {
 <link rel="stylesheet" href="${at("view.css")}">
 </head>
 <body>
+<div id="top">
+<div id="tabs" role="tablist"><button role="tab" data-tab="chats" aria-selected="true">Chats</button><button role="tab" data-tab="skills" aria-selected="false" tabindex="-1">Skills</button></div>
 <div id="find"><div id="field">
 <input id="q" type="text" placeholder="Search your chats" aria-label="Search your chats" role="combobox" aria-expanded="false" aria-controls="hits" autocomplete="off" spellcheck="false">
 <button id="clear" class="icon" title="Clear" aria-label="Clear" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7m0-7-7 7"/></svg></button>
 </div></div>
+</div>
 <div id="hits" role="listbox" aria-label="Chats found" hidden></div>
+<div id="shelf" role="listbox" aria-label="Skills and plugins" hidden></div>
 <main id="now"></main>
 <p id="say" role="status" hidden></p>
 <template id="arrow"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4.5L12.5 6"/></svg></template>

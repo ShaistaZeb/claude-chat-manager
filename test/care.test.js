@@ -5,7 +5,7 @@ const os = require("os");
 const path = require("path");
 const { execFileSync } = require("child_process");
 
-const home = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "kettle-"));
+const home = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "claude-chats-"));
 const sub = (d) => (fs.mkdirSync(path.join(home, d), { recursive: true }), path.join(home, d));
 process.env.CLAUDE_CONFIG_DIR = home;
 const { Changes, Desk } = require("../out/calls");
@@ -55,8 +55,50 @@ test("only closes browsers whose chat has gone", () => {
   assert.deepEqual(found.map((x) => x.pid), [30]);
 });
 
+test("finds caches, old versions, backups and pictures Claude made, and nothing else", { skip: process.platform === "win32" && "not on Windows" }, async () => {
+  const root = sub("wide");
+  const [claude, user, cache] = ["claude", "user", "cache"].map((d) => sub(`wide/${d}`));
+  const at = { home: claude, user, cache, temp: sub("wide/temp"), profiles: [], keep: [] };
+  const old = new Date(Date.now() - 30 * 86_400_000);
+  const put = (f, text = "x".repeat(5000)) => (fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }), fs.writeFileSync(path.join(root, f), text), path.join(root, f));
+  for (const v of ["2.1.9", "2.1.10", "2.1.11"]) put(`user/.local/share/claude/versions/${v}`);
+  sub("wide/user/.local/bin");
+  fs.symlinkSync(path.join(user, ".local/share/claude/versions/2.1.10"), path.join(user, ".local/bin/claude"));
+  for (const v of ["1.0.0", "1.1.0"]) put(`claude/plugins/cache/shop/tool/${v}/a`);
+  put("claude/plugins/installed_plugins.json", JSON.stringify({ plugins: { "tool@shop": [{ installPath: path.join(claude, "plugins/cache/shop/tool/1.1.0") }] } }));
+  for (const f of ["Local State", "Default/Cache/a", "Default/Cookies", "Default/Service Worker/a"]) put(`claude/my-browser/${f}`);
+  for (const b of ["chromium-99", "chromium-1200", "webkit-7"]) put(`cache/ms-playwright/${b}/a`);
+  for (const n of [1, 2, 3]) put(`claude/backups/.claude.json.backup.${n}`);
+  put("claude/file-history/gone/a");
+  put("claude/file-history/c1/a");
+  // Claude made four pictures and a backup copy. One is used by the page, one is committed.
+  const shop = sub("wide/user/shop");
+  const now = new Date().toISOString();
+  const does = (name, input) => JSON.stringify({ type: "assistant", sessionId: "c1", cwd: shop, timestamp: now, message: { role: "assistant", content: [{ type: "tool_use", name, input }] } }) + "\n";
+  put("claude/projects/p/c1.jsonl", does("Bash", { command: "shot --out shots/left.png && cp a.css a.css.bak && shot used.png saved.png" }) + does("Read", { file_path: path.join(shop, "mine.png") }) + does("Write", { file_path: path.join(shop, "my film.mp4") }));
+  for (const f of ["shots/left.png", "a.css.bak", "used.png", "saved.png", "mine.png", "my film.mp4", "own.png"]) put(`user/shop/${f}`);
+  put("user/shop/index.html", "<img src=used.png>");
+  const g = (...a) => execFileSync("git", ["-C", shop, "-c", "user.name=a", "-c", "user.email=a@a", ...a]);
+  g("init", "-q"), g("add", "saved.png"), g("commit", "-qm", "a");
+  // Everything is a month old, apart from when it came into being.
+  const age = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() && age(path.join(d, e.name)), e.isSymbolicLink() || fs.utimesSync(path.join(d, e.name), old, old)));
+  age(root);
+  const born = fs.statSync(path.join(shop, "own.png")).birthtimeMs > Date.now() - 60_000; // some systems do not say
+  const piles = await find(at);
+  const got = Object.fromEntries(piles.filter((p) => !p.browsers).map((p) => [p.title, p.items.map((i) => path.relative(root, i.path)).sort()]));
+  assert.deepEqual(got, {
+    "Caches of test browsers": ["claude/my-browser/Default/Cache"],
+    "Old versions of Claude Code and plugins": ["claude/plugins/cache/shop/tool/1.0.0", "user/.local/share/claude/versions/2.1.9"],
+    "Old backup copies": ["claude/backups/.claude.json.backup.1", "claude/backups/.claude.json.backup.2", "claude/file-history/gone", ...(born ? ["user/shop/a.css.bak"] : [])],
+    "Older test browsers": ["cache/ms-playwright/chromium-99"],
+    ...(born && { "Pictures and videos Claude made in shop": ["user/shop/my film.mp4", "user/shop/shots/left.png"] }),
+  });
+  assert.deepEqual(piles.filter((p) => p.ask).map((p) => Boolean(p.trash)), born ? [false, true] : [false], "what only the person can judge is not ticked");
+  assert.ok(piles.filter((p) => /picture.*made|backup/i.test(p.title)).every((p) => p.trash), "and can be fetched back");
+});
+
 test("cleans up only old things nobody uses, and only what was picked", { skip: process.platform === "win32" && "not on Windows" }, async () => {
-  const at = { home, temp: sub("tmp"), profiles: [sub("systmp")], keep: [path.join(home, "tmp", "-p", "kept", "deep")] };
+  const at = { user: sub("user"), cache: sub("cache"), home, temp: sub("tmp"), profiles: [sub("systmp")], keep: [path.join(home, "tmp", "-p", "kept", "deep")] };
   const old = new Date(Date.now() - 30 * 86_400_000);
   const make = (name, when = old) => {
     const f = path.join(home, name);

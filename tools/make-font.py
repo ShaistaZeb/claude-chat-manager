@@ -46,6 +46,6 @@ fb = FontBuilder(1000, isTTF=True)
 fb.setupGlyphOrder(list(glyphs)); fb.setupCharacterMap(cmap); fb.setupGlyf(glyphs)
 fb.setupHorizontalMetrics({g: (W, 0) for g in glyphs})
 fb.setupHorizontalHeader(ascent=850, descent=-150); fb.setupOS2(sTypoAscender=850, sTypoDescender=-150, usWinAscent=850, usWinDescent=150)
-fb.setupNameTable({"familyName": "Kettle Loader", "styleName": "Regular"}); fb.setupPost()
+fb.setupNameTable({"familyName": "Claude Chats Loader", "styleName": "Regular"}); fb.setupPost()
 fb.font.flavor = "woff"
 fb.save(os.path.join(os.path.dirname(__file__), "../media/loader.woff"))

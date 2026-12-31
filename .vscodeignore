@@ -10,5 +10,3 @@ tsconfig.json
 *.vsix
 node_modules/**
 CONTRIBUTING.md
-media/PlusJakartaSans-*
-media/FONT-LICENSE.txt

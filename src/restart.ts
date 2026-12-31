@@ -57,7 +57,7 @@ export class Notes {
           fs.writeFileSync(this.file(j.id), JSON.stringify(note));
           this.written.set(j.id, `${at}`);
         } catch (e) {
-          console.error("Kettle could not note a job", e);
+          console.error("Claude Chats could not note a job", e);
         }
       }
     }

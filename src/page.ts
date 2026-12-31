@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 
-const SCHEME = "kettle";
+const SCHEME = "claude-chats";
 const texts = new Map<string, string>();
 
 /** Pages to read only: nothing to save, and no question about it when they are closed. */

@@ -7,7 +7,7 @@ const { procfs, procfsOpen, lsofOpen, samePath, useHome, claudeHome, homeEnv } =
 const { Ledger } = require("../out/transcript");
 const { saysPort } = require("../out/probe");
 
-const home = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "kettle-"));
+const home = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "claude-chats-"));
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
 const put = (f, text) => {
   fs.mkdirSync(path.dirname(path.join(home, f)), { recursive: true });

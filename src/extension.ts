@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { Desk, Ring, watch } from "./calls";
-import { add, cleanUp } from "./dialogs";
+import { cleanUp } from "./dialogs";
 import { Finder, folders } from "./find";
 import { Guard } from "./guard";
 import { Loader } from "./loader";
@@ -8,6 +8,8 @@ import { pages } from "./page";
 import { Panel } from "./panel";
 import { Probe, Snapshot } from "./probe";
 import { Notes } from "./restart";
+import { Shelf } from "./shelf";
+import { Catalogue } from "./skills";
 import { play, useHome } from "./system";
 import { statusBar } from "./words";
 
@@ -16,16 +18,17 @@ const [SEEN, WORKING, IDLE] = [3_000, 10_000, 30_000];
 /** Straight after a restart the old programs may still be closing. */
 const SETTLE = 6_000;
 
-const settings = () => vscode.workspace.getConfiguration("kettle");
+const settings = () => vscode.workspace.getConfiguration("claudeChats");
 
 export function activate(context: vscode.ExtensionContext) {
-  const log = vscode.window.createOutputChannel("Kettle", { log: true });
+  const log = vscode.window.createOutputChannel("Claude Chats", { log: true });
   findHome();
 
   const probe = new Probe(folders);
   const loader = new Loader();
   const finder = new Finder(context.globalStorageUri.fsPath);
-  const panel = new Panel(context.extensionUri, finder, () => void tick());
+  const shelf = new Shelf(vscode.Uri.joinPath(context.extensionUri, "media"), new Catalogue(context.globalStorageUri.fsPath), () => panel.again());
+  const panel: Panel = new Panel(context.extensionUri, finder, shelf, () => void tick());
   const look = () => probe.look().catch((e) => (log.error("Looking at the chats failed", e), last));
   const guard = new Guard(new Notes(vscode.Uri.joinPath(context.globalStorageUri, "jobs").fsPath), async () => {
     last = await look();
@@ -99,7 +102,7 @@ export function activate(context: vscode.ExtensionContext) {
   const setSound = (v: string | undefined) => settings().update("sound", v, vscode.ConfigurationTarget.Global);
 
   context.subscriptions.push(
-    log, loader, finder, guard, pages(),
+    log, loader, finder, shelf, guard, pages(),
     { dispose: () => { stopped = true; clearTimeout(timer); clearTimeout(settle); quiet(); desk.front(false); } },
     vscode.window.onDidChangeWindowState((s) => {
       desk.front(s.focused);
@@ -107,15 +110,15 @@ export function activate(context: vscode.ExtensionContext) {
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("claudeCode.environmentVariables")) findHome();
-      if (e.affectsConfiguration("kettle") || e.affectsConfiguration("claudeCode.environmentVariables")) void tick();
+      if (e.affectsConfiguration("claudeChats") || e.affectsConfiguration("claudeCode.environmentVariables")) void tick();
     }),
-    vscode.window.registerWebviewViewProvider("kettle.view", panel),
-    command("kettle.show", () => vscode.commands.executeCommand("kettle.view.focus")),
-    command("kettle.find", () => panel.search()),
-    command("kettle.soundOff", () => setSound("off")),
-    command("kettle.soundOn", () => setSound(undefined)),
-    command("kettle.cleanUp", cleanUp),
-    command("kettle.add", add),
+    vscode.window.registerWebviewViewProvider("claudeChats.view", panel),
+    command("claudeChats.show", () => vscode.commands.executeCommand("claudeChats.view.focus")),
+    command("claudeChats.find", () => panel.search("chats")),
+    command("claudeChats.soundOff", () => setSound("off")),
+    command("claudeChats.soundOn", () => setSound(undefined)),
+    command("claudeChats.cleanUp", cleanUp),
+    command("claudeChats.add", () => panel.search("skills")),
   );
   void tick();
 }
