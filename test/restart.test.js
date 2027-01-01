@@ -121,7 +121,8 @@ test("a refresh right behind a search does not empty its answer, a newer search 
   const all = new Promise((ok) => w.on("message", (m) => (got[m.n] = m.hits) && Object.keys(got).length === 4 && ok()));
   [{ query: "chekcout", refresh: true }, { refresh: true }].forEach((m, i) => w.postMessage({ ...m, n: i + 1 }));
   while (!got[2]) await new Promise((r) => setTimeout(r, 10));
-  [{ query: "ch" }, { query: "check" }].forEach((m, i) => w.postMessage({ ...m, n: i + 3 }));
+  // The first one looks at the files again, which gives the second time to arrive on a slow computer too.
+  [{ query: "ch", refresh: true }, { query: "check" }].forEach((m, i) => w.postMessage({ ...m, n: i + 3 }));
   await all;
   await w.terminate();
   assert.deepEqual(got[1].map((h) => [h.id, h.words]), [["a", ["checkout"]]], "and the word that was meant is picked out");
