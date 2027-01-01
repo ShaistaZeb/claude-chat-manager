@@ -32,7 +32,7 @@ MCP servers let Claude work with other services, like Notion or a database. Open
 
 ![Choosing what to clean up](docs/clean.gif)
 
-Click the bin to see what Claude left behind: temp files, test browsers, caches, old versions, backups, and pictures or videos nothing uses. Only what you tick is removed, after you confirm.
+Click the bin to see what Claude left behind: temp files, test browsers and editors, servers still running, windows it opened, caches, old versions, backups, and pictures or videos nothing uses. Only what you tick is removed, after you confirm.
 
 ## Restart safely
 
@@ -55,7 +55,7 @@ If a reload would stop Claude's work, you are asked first. If work was cut off a
 - **Keys.** A key you fill in goes to Claude Code, which keeps it in its settings on your computer. The settings of your MCP servers are never shown.
 - **Trust.** Being in the MCP Registry does not mean a server is safe. Check who made it, and add only what you trust.
 - **Quitting.** The system's own Quit, the window's close button and an editor update cannot be stopped to ask you first.
-- **Windows.** Test browsers left open are not found, and time left shows only when a job prints a count.
+- **Windows.** Programs and editor windows left open are not found, and time left shows only when a job prints a count.
 - **Remote windows.** Install it there too. You get a message instead of a sound.
 
 ## Credits

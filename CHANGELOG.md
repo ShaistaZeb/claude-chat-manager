@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0
+
+- Clean up covers everything Claude opens: servers and other programs a closed chat left running, editor windows a chat opened, and test editors with the folders they leave behind. You see each one by name, and nothing of your own is listed
+
 ## 1.7.1
 
 - New lists of skills and MCP servers every day, without an update of the extension

@@ -71,6 +71,27 @@ export async function processes(now = Date.now()): Promise<Map<number, Proc> | u
   return all.size ? all : undefined;
 }
 
+/** Which chat started each program. Programs hand this on to whatever they start. Nothing else from their settings is kept. */
+export async function startedBy(root = "/proc"): Promise<Map<number, { chat: string; claude?: number }>> {
+  const all = new Map<number, { chat: string; claude?: number }>();
+  const look = (pid: number, text: string) => {
+    const chat = /(?:^|[\s\0])CLAUDE_CODE_SESSION_ID=([\w-]{8,64})(?=[\s\0]|$)/.exec(text)?.[1];
+    if (chat) all.set(pid, { chat, claude: Number(/[\s\0]CLAUDE_PID=(\d+)/.exec(text)?.[1]) || undefined });
+  };
+  if (process.platform === "linux") {
+    for (const n of fs.readdirSync(root).filter((x) => /^\d+$/.test(x))) {
+      try {
+        look(+n, fs.readFileSync(`${root}/${n}/environ`, "utf8"));
+      } catch {
+        // someone else's program, or it ended
+      }
+    }
+  } else if (process.platform === "darwin") {
+    for (const line of (await run("/bin/ps", ["-xwwE", "-o", "pid=,command="])).split("\n")) look(parseInt(line, 10), line);
+  }
+  return all;
+}
+
 const TICKS = 100; // per second, on every Linux in use
 
 export function procfs(root = "/proc"): Map<number, Proc> | undefined {

@@ -1,11 +1,12 @@
 import * as path from "path";
 import * as vscode from "vscode";
-import { Desk, Ring, watch } from "./calls";
+import { Desk, deskDir, Ring, watch } from "./calls";
 import { nightly } from "./daily";
 import { cleanUp } from "./dialogs";
 import { Finder, folders } from "./find";
 import { Guard } from "./guard";
 import { Loader } from "./loader";
+import { Opened } from "./opened";
 import { pages } from "./page";
 import { Panel } from "./panel";
 import { Probe, Snapshot } from "./probe";
@@ -14,7 +15,7 @@ import { Closed, Recent } from "./search";
 import { Servers } from "./servers";
 import { Shelf } from "./shelf";
 import { Skills } from "./skills";
-import { claudeHome, play, useHome } from "./system";
+import { claudeHome, play, startedBy, useHome } from "./system";
 import { statusBar } from "./words";
 
 /** How long between looks: with the panel open and work going on, with work going on, and with nothing going on. */
@@ -106,6 +107,14 @@ export function activate(context: vscode.ExtensionContext) {
   };
   const quiet = watch(() => void tick(), (r) => void ring(r).catch((e) => log.error("No sound", e)));
 
+  // A window opened from a chat carries the chat's mark. When the whole editor does, this says nothing about one window.
+  let leave = () => {};
+  if (process.env.CLAUDE_CODE_SESSION_ID && process.platform !== "win32") {
+    void startedBy().then((by) => {
+      if (!stopped && !by.has(process.ppid)) leave = new Opened(deskDir()).here(vscode.workspace.name ?? "empty", () => void vscode.commands.executeCommand("workbench.action.closeWindow"));
+    });
+  }
+
   const command = (id: string, run: () => unknown) =>
     vscode.commands.registerCommand(id, async () => {
       try {
@@ -119,7 +128,7 @@ export function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     log, loader, finder, shelf, guard, pages(),
-    { dispose: () => { stopped = true; clearTimeout(timer); clearTimeout(settle); quiet(); desk.front(false); } },
+    { dispose: () => { stopped = true; clearTimeout(timer); clearTimeout(settle); quiet(); leave(); desk.front(false); } },
     vscode.window.onDidChangeWindowState((s) => {
       desk.front(s.focused);
       if (s.focused) void finder.grant();

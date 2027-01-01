@@ -229,7 +229,7 @@ const scenes = {
     await w.record("clean", async () => {
       await w.on(".sidebar .action-label", "Clean Up"), await w.click();
       await w.until(`!!document.querySelector(".quick-input-list .monaco-list-row")`), await wait(2200);
-      const row = await w.page.run(`[...document.querySelectorAll(".quick-input-list .monaco-list-row")].findIndex((r) => /Browser profiles/.test(r.innerText))`);
+      const row = await w.page.run(`[...document.querySelectorAll(".quick-input-list .monaco-list-row")].findIndex((r) => /^\\s*Profiles left/.test(r.innerText))`);
       await w.on(`.quick-input-list .monaco-list-row:nth-child(${row + 1}) .monaco-checkbox, .quick-input-list .monaco-list-row:nth-child(${row + 1}) input`), await w.click(), await wait(900);
       await w.on(".quick-input-action .monaco-button"), await w.click();
       await w.until(`!!document.querySelector(".monaco-dialog-box")`), await wait(1500);
@@ -276,10 +276,11 @@ const scenes = {
   if (fs.existsSync(local)) fs.symlinkSync(fs.realpathSync(local), at("home/.local/bin/claude"));
   execFileSync(fs.existsSync(local) ? local : "claude", ["plugin", "marketplace", "add", at("market")], { env, stdio: "ignore" });
   // The extension gets a whole home of its own, so that nothing here can see or touch the real one.
+  // Nor may what this computer's own chats left running be in the picture.
   // The pretend chats have to run under the editor, or it would not call them its own.
   fs.mkdirSync(at("helper"));
   fs.writeFileSync(at("helper/package.json"), JSON.stringify({ name: "helper", publisher: "demo", version: "0.0.1", engines: { vscode: "^1.90.0" }, activationEvents: ["onStartupFinished"], main: "./main.js" }));
-  fs.writeFileSync(at("helper/main.js"), `process.env.HOME = ${JSON.stringify(at("home"))}; let p; exports.activate = () => { p = require("child_process").spawn("python3", ${JSON.stringify([path.join(__dirname, "pretend.py"), root, "chats"])}, { stdio: "ignore", detached: true }); require("fs").writeFileSync(${JSON.stringify(at("pid"))}, String(p.pid)); };`);
+  fs.writeFileSync(at("helper/main.js"), `process.env.HOME = ${JSON.stringify(at("home"))}; const cp = require("child_process"), real = cp.execFile; cp.execFile = (c, a, ...more) => (a?.[0] === "-xwwE" ? real("/usr/bin/true", [], more.at(-1)) : real(c, a, ...more)); let p; exports.activate = () => { p = require("child_process").spawn("python3", ${JSON.stringify([path.join(__dirname, "pretend.py"), root, "chats"])}, { stdio: "ignore", detached: true }); require("fs").writeFileSync(${JSON.stringify(at("pid"))}, String(p.pid)); };`);
   let failed = false;
   for (const [i, name] of Object.keys(scenes).entries()) {
     if (wanted.length && !wanted.includes(name)) continue;

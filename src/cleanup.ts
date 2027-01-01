@@ -2,9 +2,11 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { Worker } from "worker_threads";
+import { deskDir } from "./calls";
 import type { Made } from "./made";
+import { family, hidden, leftRunning, Opened, said } from "./opened";
 import { chats } from "./probe";
-import { claudeHome, openPaths, Proc, processes } from "./system";
+import { claudeHome, openFiles, openPaths, Proc, processes, startedBy } from "./system";
 
 /** What this system calls the place things can be fetched back from. */
 export const BIN = process.platform === "win32" ? "Recycle Bin" : "Trash";
@@ -23,7 +25,13 @@ export interface Pile {
   /** Not ticked at first, because only the person can say whether it is still wanted. */
   ask?: boolean;
   items: Item[];
-  browsers?: number[];
+  /** Programs to stop, or editor windows to close. */
+  running?: Running[];
+}
+export interface Running {
+  pid: number;
+  what: string;
+  window?: boolean;
 }
 export interface Where {
   home: string;
@@ -35,6 +43,8 @@ export interface Where {
   /** The person's own folder, and where this system keeps caches. */
   user: string;
   cache: string;
+  /** Where editor windows leave notes for each other. */
+  desk: string;
 }
 
 export function where(keep: string[] = []): Where {
@@ -45,6 +55,7 @@ export function where(keep: string[] = []): Where {
     temp: real(path.join(base, windows ? "claude" : `claude-${process.getuid!()}`)),
     profiles: [...new Set([os.tmpdir(), ...(windows ? [] : ["/tmp"])].map(real))],
     user: os.homedir(),
+    desk: deskDir(),
     cache: windows ? process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local")
       : process.platform === "darwin" ? path.join(os.homedir(), "Library", "Caches") : process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"),
     keep: keep.map((k) => real(k.replace(/^~(?=$|[\\/])/, os.homedir()))),
@@ -64,15 +75,15 @@ const list = (dir: string) => readdir(dir).then((n) => n.map((x) => path.join(di
 
 /**
  * How big something is, or nothing if any part of it changed after `before`, if it holds a git
- * worktree or a socket, or if part of it cannot be read. Links are never followed.
+ * worktree or a socket (unless nothing can be listening), or if part of it cannot be read. Links are never followed.
  */
-async function idle(p: string, before: number): Promise<number | undefined> {
+async function idle(p: string, before: number, sockets = false): Promise<number | undefined> {
   let bytes = 0;
   const todo = [p];
   while (todo.length) {
     const batch = await Promise.all(todo.splice(-64).map(async (f) => {
       const st = await lstat(f);
-      if (st.mtimeMs > before || st.isSocket() || (st.isFile() && path.basename(f) === ".git")) return undefined;
+      if (st.mtimeMs > before || (st.isSocket() && !sockets) || (st.isFile() && path.basename(f) === ".git")) return undefined;
       bytes += st.blocks ? st.blocks * 512 : st.size;
       return st.isDirectory() ? (await readdir(f)).map((n) => path.join(f, n)) : [];
     })).catch(() => [undefined]);
@@ -152,11 +163,11 @@ function madeByClaude(at: Where): Promise<Made[]> {
   });
 }
 
-/** Browsers a chat started for testing whose chat has since closed. Never the person's own browser. */
+/** Browsers and editors a chat started for testing whose chat has since closed. Never the person's own. */
 export function strayBrowsers(procs: Map<number, Proc>): Proc[] {
   const test = /--(user-data-dir|profile)[= ]\S*(\/T\/|\/tmp\/|\/\.claude\/|ms-playwright|puppeteer|playwright)/;
   return [...procs.values()].filter((p) => {
-    if (!/chrom|webkit|firefox/i.test(p.command) || / --type=/.test(p.command) || !test.test(p.command)) return false;
+    if (!/chrom|webkit|firefox|electron|\bcode\b|cursor|codium|windsurf/i.test(p.command) || / --type=/.test(p.command) || !test.test(p.command)) return false;
     const seen = new Set<number>();
     for (let up = procs.get(p.ppid); up && !seen.has(up.pid); up = procs.get(up.ppid)) {
       seen.add(up.pid);
@@ -176,11 +187,11 @@ export async function find(at: Where, now = Date.now(), again = false): Promise<
   const [procs, open] = await Promise.all([processes(), openPaths()]);
   const inUse = (p: string) => (open ? open.some((o) => under(o, p)) : process.platform !== "win32"); // cannot tell: leave it
 
-  const pick = async (paths: string[], before: number): Promise<Item[]> => {
+  const pick = async (paths: string[], before: number, sockets = false): Promise<Item[]> => {
     const items: Item[] = [];
     for (const p of paths) {
       if (inUse(p) || at.keep.some((k) => under(p, k) || under(k, p))) continue;
-      const bytes = await idle(p, before);
+      const bytes = await idle(p, before, sockets);
       if (bytes) items.push({ path: p, bytes }); // empty ones free nothing, and may be waiting to be used
     }
     return items;
@@ -196,6 +207,11 @@ export async function find(at: Where, now = Date.now(), again = false): Promise<
     .filter((p) => /^(puppeteer_dev_\w+_profile-|playwright_\w+dev_profile-)/.test(path.basename(p)))
     .filter((p) => ![...(procs?.values() ?? [])].some((x) => x.command.includes(path.basename(p))));
 
+  // An editor started with a folder of its own. It keeps its people's settings in User, and has sockets even when closed.
+  const inProfiles = (await Promise.all(at.profiles.map(list))).flat().filter((p) => !under(p, at.temp) && !under(at.temp, p));
+  const isEditor = (p: string) => fs.existsSync(path.join(p, "User", "globalStorage")) && fs.existsSync(path.join(p, "logs"));
+  const editors = [...inProfiles, ...(await Promise.all(inProfiles.map(list))).flat()].filter(isEditor);
+
   const running = (p: string) => inUse(p) || [...(procs?.values() ?? [])].some((x) => x.command.includes(p));
   const [programs, browsers, caches, copies] = await Promise.all([oldPrograms(at), oldBrowsers(at), profileCaches(at, running), oldCopies(at)]);
   const closed = async (dir: string) => (await list(path.join(at.home, dir))).filter((p) => !ids.has(path.basename(p).replace(/\.\w+$/, "")));
@@ -204,6 +220,17 @@ export async function find(at: Where, now = Date.now(), again = false): Promise<
   const mine = proof.filter((m) => !ids.has(m.chat));
   const media = new Map<string, string[]>();
   for (const m of mine) if (!m.backup) media.set(m.root, [...(media.get(m.root) ?? []), m.path]);
+
+  const stray = strayBrowsers(procs ?? new Map());
+  const people = live.flatMap((s) => (s.pid ? [s.pid] : []));
+  const left = procs ? leftRunning(procs, await startedBy(), ids, people).filter((p) => !stray.some((s) => s.pid === p.pid)) : [];
+  const ports = await openFiles(left.flatMap((p) => family(procs!, p.pid)));
+  const port = (p: Proc) => {
+    const at = family(procs!, p.pid).map((x) => ports.get(x)?.port).find(Boolean);
+    return at && !p.command.includes(String(at)) ? `, on port ${at}` : "";
+  };
+  // A window in which somebody is talking to Claude is being used, whoever opened it.
+  const windows = procs && at.desk ? new Opened(at.desk).all().filter((w) => !family(procs, w.pid).some((p) => people.includes(p))) : [];
 
   const piles: Pile[] = [
     {
@@ -220,7 +247,7 @@ export async function find(at: Where, now = Date.now(), again = false): Promise<
         ], week)),
       ],
     },
-    { title: "Browser profiles left by tests", trash: true, items: await pick(profiles, now - HOUR) },
+    { title: "Profiles left by test browsers and editors", trash: true, items: [...(await pick(profiles, now - HOUR)), ...(procs ? await pick(editors.filter((p) => !running(p)), now - HOUR, true) : [])] },
     { title: "Caches of test browsers", items: await pick(caches, now - HOUR) },
     { title: "Old logs and pasted pictures of closed chats", items: await pick([...logs, ...(await closed("debug")), ...(await closed("image-cache"))], week) },
     { title: "Old versions of Claude Code and plugins", items: [...(await pick(programs.claude, now - DAY)), ...(await pick(programs.plugins, week))] },
@@ -228,24 +255,28 @@ export async function find(at: Where, now = Date.now(), again = false): Promise<
     { title: "Older test browsers", ask: true, items: await pick(browsers, now - DAY) },
     ...(await Promise.all([...media].map(async ([root, paths]) => (
       { title: `Pictures and videos Claude made in ${path.basename(root)}`, trash: true, ask: true, items: await pick(paths, now - DAY) })))),
-    { title: "Test browsers still open", items: [], browsers: strayBrowsers(procs ?? new Map()).map((p) => p.pid) },
+    { title: "Test browsers and editors still open", items: [], running: stray.map((p) => ({ pid: p.pid, what: hidden(p.command) })) },
+    ...left.map((p): Pile => ({ title: `Left running by a closed chat: ${said(p.command)}${port(p)}`, ask: true, items: [], running: [{ pid: p.pid, what: hidden(p.command) }] })),
+    ...windows.map((w): Pile => ({ title: `Editor window a chat opened: ${w.name}`, ask: true, items: [], running: [{ pid: w.pid, what: w.name, window: true }] })),
   ];
-  return piles.filter((p) => p.items.length || p.browsers?.length);
+  return piles.filter((p) => p.items.length || p.running?.length);
 }
 
 export interface Cleared {
   bytes: number;
   trashed: number;
   kept: number;
-  browsers: number;
+  stopped: number;
+  windows: number;
 }
 
 /** Clears the chosen piles. Everything is looked at again first, and anything in use by now is kept. */
 export async function clear(piles: Pile[], at: Where, toTrash: (p: string) => PromiseLike<void>): Promise<Cleared> {
   const now = await find(at, Date.now(), true);
   const still = new Map(now.flatMap((p) => p.items.map((i) => [i.path, i])));
-  const stray = new Set(now.flatMap((p) => p.browsers ?? []));
-  const done: Cleared = { bytes: 0, trashed: 0, kept: 0, browsers: 0 };
+  const open = new Set(now.flatMap((p) => p.running ?? []).map((r) => r.pid));
+  const procs = (await processes()) ?? new Map<number, Proc>();
+  const done: Cleared = { bytes: 0, trashed: 0, kept: 0, stopped: 0, windows: 0 };
   for (const pile of piles) {
     for (const { path: p } of pile.items) {
       const item = still.get(p);
@@ -262,18 +293,27 @@ export async function clear(piles: Pile[], at: Where, toTrash: (p: string) => Pr
         done.kept++;
       }
     }
-    for (const pid of pile.browsers ?? []) {
-      if (!stray.has(pid)) continue; // closed by itself, and the number may be someone else's by now
-      try {
-        process.kill(pid);
-        done.browsers++;
-      } catch {
-        // closed by itself
+    for (const { pid, window } of pile.running ?? []) {
+      if (!open.has(pid)) continue; // closed by itself, and the number may be someone else's by now
+      if (window) {
+        new Opened(at.desk).close(pid);
+        done.windows++;
+        continue;
       }
+      const all = family(procs, pid).filter(stop);
+      if (all.length) done.stopped++;
     }
   }
   return done;
 }
+
+const stop = (pid: number) => {
+  try {
+    return process.kill(pid);
+  } catch {
+    return false; // it ended by itself
+  }
+};
 
 async function remove(p: string) {
   // Windows will not rename a folder with an open file in it, so nothing is half deleted there.
@@ -286,4 +326,4 @@ export const size = (bytes: number) =>
   bytes >= 1 << 30 ? `${(bytes / (1 << 30)).toFixed(1)} GB` : bytes >= 1 << 20 ? `${Math.round(bytes / (1 << 20))} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 export const many = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 export const about = (p: Pile) =>
-  p.browsers ? many(p.browsers.length, "browser") : `${many(p.items.length, "item")}, ${size(p.items.reduce((n, i) => n + i.bytes, 0))}${p.trash ? `, goes to the ${BIN}` : ""}`;
+  p.running?.length ? (p.running[0].window ? "1 window" : many(p.running.length, "program")) : `${many(p.items.length, "item")}, ${size(p.items.reduce((n, i) => n + i.bytes, 0))}${p.trash ? `, goes to the ${BIN}` : ""}`;

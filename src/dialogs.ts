@@ -21,7 +21,8 @@ export async function cleanUp() {
   const parts = [
     done.bytes && `${size(done.bytes)} cleared`,
     done.trashed && `${size(done.trashed)} moved to the ${BIN}`,
-    done.browsers && `${many(done.browsers, "browser")} closed`,
+    done.stopped && `${many(done.stopped, "program")} stopped`,
+    done.windows && `${many(done.windows, "window")} closed`,
     done.kept && `${many(done.kept, "item")} kept because ${done.kept === 1 ? "it is" : "they are"} in use`,
   ].filter(Boolean);
   void vscode.window.showInformationMessage(`${parts.join(", ") || "Nothing was left to clear"}.`);
@@ -35,10 +36,10 @@ function choose(piles: Pile[]): Promise<Pile[] | undefined> {
   box.placeholder = "Tick what should go. The list button shows what is in it";
   box.canSelectMany = true;
   box.ignoreFocusOut = true;
-  box.items = piles.map((pile) => ({ label: pile.title, description: about(pile), pile, buttons: pile.items.length ? [list] : [] }));
+  box.items = piles.map((pile) => ({ label: pile.title, description: about(pile), pile, buttons: pile.items.length || pile.running?.some((r) => !r.window) ? [list] : [] }));
   box.selectedItems = box.items.filter((i) => !i.pile.ask);
   box.onDidTriggerItemButton(async ({ item }) => {
-    const content = item.pile.items.map((i) => `${size(i.bytes).padStart(8)}  ${i.path}`).join("\n");
+    const content = [...item.pile.items.map((i) => `${size(i.bytes).padStart(8)}  ${i.path}`), ...(item.pile.running ?? []).map((r) => r.what)].join("\n");
     await showPage(item.pile.title, content, { preview: true, preserveFocus: true });
   });
   return new Promise((ok) => {

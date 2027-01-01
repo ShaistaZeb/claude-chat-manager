@@ -10,6 +10,7 @@ What reads what:
 - `src/system.ts` holds everything that differs between macOS (`ps`, `lsof`), Linux (`/proc`) and Windows (neither, so jobs come from the chat's own log).
 - `src/probe.ts` puts the picture together from `~/.claude/sessions`, the transcripts and the running programs.
 - `src/cleanup.ts` decides what is safe to remove. Any new rule needs a test for what it must leave alone.
+- `src/opened.ts` finds programs and editor windows a chat left open, from the mark Claude Code puts on all it starts.
 - `src/made.ts` finds pictures and videos Claude made, from the times its commands ran.
 - `src/daily.ts` reads a list that comes with the extension, and fetches a newer one once a day.
 - `src/skills.ts` holds the list of skills, and gets a skill's text from GitHub.

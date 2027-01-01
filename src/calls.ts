@@ -33,6 +33,7 @@ export class Changes {
 }
 
 const HOUR = 3_600_000;
+export const deskDir = () => path.join(os.tmpdir(), `claude-chats-${process.getuid?.() ?? os.userInfo().username}`);
 
 /**
  * Every editor window runs its own copy of this extension. They agree through small files here: which window
@@ -40,7 +41,7 @@ const HOUR = 3_600_000;
  */
 export class Desk {
   // Other people on a shared computer have their own folder.
-  constructor(private dir = path.join(os.tmpdir(), `claude-chats-${process.getuid?.() ?? os.userInfo().username}`)) {
+  constructor(private dir = deskDir()) {
     try {
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     } catch {
