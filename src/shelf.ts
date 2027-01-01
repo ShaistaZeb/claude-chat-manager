@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
@@ -212,12 +213,14 @@ export class Shelf {
     // Pictures that lie beside the text have to be pointed at from here.
     // The editor's own Markdown tools leave unseen marks at the start, which would keep the first heading at a distance.
     const body = html.replace(/^(\s*<span\b[^>]*aria-hidden="true"[^>]*><\/span>)+/, "").replace(/(<img[^>]*?\ssrc=")(?![a-z]+:|\/\/)([^"]+)/gi, (_, a, src) => a + picture(plain(src)));
+    // The text comes from strangers. Only our own two files may run or style anything here.
+    const nonce = randomBytes(18).toString("base64");
     w.html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; img-src ${w.cspSource} https: data:; style-src ${w.cspSource}; script-src ${w.cspSource}">
-<link rel="stylesheet" href="${at("skill.css")}">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; img-src ${w.cspSource} https: data:; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'">
+<link rel="stylesheet" nonce="${nonce}" href="${at("skill.css")}">
 </head>
 <body>
 <header>
@@ -228,7 +231,7 @@ ${s.acts.map((a, i) => `<div class="act"><button data-act="${i}" class="${a.quie
 </header>
 ${facts.length ? `<dl>${facts.map(([k, text]) => `<dt>${k}</dt><dd>${safe(text)}</dd>`).join("")}</dl>` : ""}
 <article>${s.title && body ? `<h6>${s.title}</h6>` : ""}${body}</article>
-<script src="${at("skill.js")}"></script>
+<script nonce="${nonce}" src="${at("skill.js")}"></script>
 </body>
 </html>`;
   }
