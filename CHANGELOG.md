@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.1
+
+- New lists of skills and MCP servers every day, without an update of the extension
+- The videos show on the extension's own page too
+
 ## 1.7.0
 
 - MCP: a new tab with the MCP servers Claude has, and the best known ones from the Official MCP Registry, with a new list every day
