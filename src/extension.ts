@@ -103,7 +103,7 @@ export function activate(context: vscode.ExtensionContext) {
     const file = vscode.Uri.joinPath(context.extensionUri, "media", call === "needsYou" ? "needs-you.wav" : "done.wav").fsPath;
     // In a remote window this runs on the other computer, where nobody would hear it.
     if (!vscode.env.remoteName && (await play(file, settings().get("volume", 0.6)))) return;
-    void vscode.window.showInformationMessage(call === "needsYou" ? `Claude needs you in “${name}”.` : `Claude finished in “${name}”.`);
+    void vscode.window.showInformationMessage(call === "needsYou" ? `Claude needs you in "${name}".` : `Claude finished in "${name}".`);
   };
   const quiet = watch(() => void tick(), (r) => void ring(r).catch((e) => log.error("No sound", e)));
 

@@ -114,8 +114,8 @@ const named = (n: Note) => (n.at ? `${n.title} (${n.at})` : n.title);
 
 export function offer(notes: Note[]): string {
   const [n] = notes;
-  if (notes.length === 1) return `“${n.title}” was cut off${n.at ? ` at ${n.at}` : ""}.`;
-  return `${notes.length} jobs were cut off in “${n.chatName}”: ${notes.map(named).join(", ")}.`;
+  if (notes.length === 1) return `"${n.title}" was cut off${n.at ? ` at ${n.at}` : ""}.`;
+  return `${notes.length} jobs were cut off in "${n.chatName}": ${notes.map(named).join(", ")}.`;
 }
 
 export function carryOn(notes: Note[]): string {

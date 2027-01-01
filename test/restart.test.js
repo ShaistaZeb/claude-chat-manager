@@ -64,8 +64,8 @@ test("forgets a job that ended while its chat stayed open", async () => {
 
 test("says plainly what was cut off", () => {
   const n = { title: "Render", at: "12 of 40", chatName: "Room" };
-  assert.equal(offer([n]), "“Render” was cut off at 12 of 40.");
-  assert.equal(offer([n, { ...n, title: "Server", at: undefined }]), "2 jobs were cut off in “Room”: Render (12 of 40), Server.");
+  assert.equal(offer([n]), '"Render" was cut off at 12 of 40.');
+  assert.equal(offer([n, { ...n, title: "Server", at: undefined }]), '2 jobs were cut off in "Room": Render (12 of 40), Server.');
   assert.match(carryOn([n]), /- Render \(was at 12 of 40\)\nPlease carry on from where it stopped/);
 });
 

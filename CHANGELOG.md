@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.1
+
+- Links to the code, to report a problem and to what is new
+- A README that is easier to read
+
 ## 1.8.0
 
 - Clean up covers everything Claude opens: servers and other programs a closed chat left running, editor windows a chat opened, and test editors with the folders they leave behind. You see each one by name, and nothing of your own is listed
