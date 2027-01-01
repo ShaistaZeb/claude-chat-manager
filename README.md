@@ -1,26 +1,40 @@
 # Chat Manager for Claude Code
 
-See all your Claude Code chats in one place, and hear it when one needs you. There's nothing to set up. [Install it from the Marketplace](https://marketplace.visualstudio.com/items?itemName=zeb.claude-chat-manager) and open **Claude Chats** in the side bar.
+See how far Claude Code has got, clear out what it leaves behind, and find new skills for it. It works alongside the official Claude Code extension, and there's nothing to set up. [Install it from the Marketplace](https://marketplace.visualstudio.com/items?itemName=zeb.claude-chat-manager) and open **Claude Chats** in the side bar.
 
-## See what Claude is doing
+## See how far Claude has got
 
 ![Claude Chats panel with one card for each chat](docs/watch.gif)
 
-Every chat gets a card that shows what it's working on. The loader in the bottom bar fills up as the work goes on and tells you when Claude needs you. Click a chat's name to open it.
+The loader in the bottom bar fills up while Claude works, so you can carry on with something else and still see how it's going.
+
+Open the side bar for the details. Every chat has a card with the task it's on and the jobs it's running in the background. If a job prints a count like `12/40`, you see how much is done and about how long is left.
 
 You'll hear a sound when Claude has a question or is done. It stays quiet while you're in the editor.
 
-## Find an old chat
+## Clean up what it leaves behind
 
-![Searching old chats](docs/search.gif)
+![Choosing what to clean up](docs/clean.gif)
 
-The last 20 chats you closed are under **Recent**. Click one to carry on with it. For older ones, search for anything you or Claude said. Typos are fine.
+Claude Code can leave gigabytes on your disk. Click the bin and you see all of it, with sizes:
 
-## Find skills
+- Temp files and the work folders of closed chats
+- Test browsers, with their profiles and caches
+- Servers and other programs a closed chat never stopped
+- Editor windows a chat opened
+- Old versions of Claude Code and its plugins
+- Old logs and backup copies
+- Pictures and videos Claude made that nothing uses
+
+Only what you tick goes, and you're asked once more before it does. Anything that could be yours goes to the Trash, and whatever is still in use stays.
+
+## Find new skills
 
 ![Reading about a skill, then adding a plugin](docs/skills.gif)
 
-**Skills** searches your plugin marketplaces and 20,000 skills people share on GitHub. You get a fresh list every day. Click a skill to read about it. You can add a plugin with one click. For a skill from GitHub, the button takes you to its page there.
+Search 20,000 skills people share on GitHub, along with the plugins in your own marketplaces. The list is new every day.
+
+Click one to see what it does, when Claude uses it and who made it. Plugins can be added with one click, and removed from the same page. For a skill from GitHub, the button takes you to its page there.
 
 ## Find MCP servers
 
@@ -28,13 +42,15 @@ The last 20 chats you closed are under **Recent**. Click one to carry on with it
 
 MCP servers let Claude use other services, like Notion or your database. **MCP** shows the ones you have, and about 6,000 of the best known ones from the Official MCP Registry. Click one to see who made it and where it runs. When you press **Add**, it asks for any key the server needs and shows you exactly what will run. Nothing is added until you say yes.
 
-## Clean up
+## Also in here
 
-![Choosing what to clean up](docs/clean.gif)
+### Old chats
 
-Claude leaves a lot behind: temp files, test browsers, servers that never stopped, windows it opened, old versions, pictures nothing uses. Click the bin to see it all. Only what you tick goes, and you're asked once more before it does.
+![Searching old chats](docs/search.gif)
 
-## Restart safely
+The last 20 chats you closed are under **Recent**. Click one to carry on with it. For older ones, search for anything you or Claude said. Typos are fine.
+
+### A warning before a restart
 
 ![A warning before a restart stops Claude's work](docs/restart.gif)
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.3
+
+- The page starts with what this extension is best at: progress, clean-up and skills
+
 ## 1.8.2
 
 - Security: the page about a plugin could run a script that came with the plugin, and that script could add the plugin without your click. Pages can no longer run anything of a plugin, and only the real Add button adds it

@@ -1,8 +1,8 @@
 {
   "name": "claude-chat-manager",
   "displayName": "Chat Manager for Claude Code",
-  "description": "See all your Claude Code chats in one place: progress, sounds, search, skills, MCP servers and clean-up.",
-  "version": "1.8.2",
+  "description": "See how far Claude Code has got, clean up the files, browsers and servers it leaves behind, and find new skills and MCP servers.",
+  "version": "1.8.3",
   "publisher": "zeb",
   "repository": {
     "type": "git",
@@ -655,11 +655,13 @@
   "keywords": [
     "claude",
     "claude code",
-    "chats",
+    "claude skills",
     "skills",
-    "mcp",
     "progress",
     "clean up",
+    "disk space",
+    "mcp",
+    "chats",
     "notification"
   ]
 }
