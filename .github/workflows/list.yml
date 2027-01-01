@@ -5,6 +5,10 @@ on:
   schedule:
     - cron: "23 2 * * *"
   workflow_dispatch:
+  # Also when what makes the lists has changed.
+  push:
+    branches: [first-version, main]
+    paths: [.github/workflows/list.yml, tools/github.js, tools/servers.js, tools/skills.js]
 permissions:
   contents: write
 concurrency: lists
