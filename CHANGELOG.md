@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.4
+
+- The publisher is now called Zeb. Nothing else has changed
+
 ## 1.8.3
 
 - The page starts with what this extension is best at: progress, clean-up and skills

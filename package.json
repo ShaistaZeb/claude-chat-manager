@@ -2,7 +2,7 @@
   "name": "claude-chat-manager",
   "displayName": "Chat Manager for Claude Code",
   "description": "See how far Claude Code has got, clean up the files, browsers and servers it leaves behind, and find new skills and MCP servers.",
-  "version": "1.8.3",
+  "version": "1.8.4",
   "publisher": "zeb",
   "repository": {
     "type": "git",
