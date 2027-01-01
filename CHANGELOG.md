@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0
+
+- MCP: a new tab with the MCP servers Claude has, and the best known ones from the Official MCP Registry, with a new list every day
+- Each server's page says who made it, where it runs and what it asks for. Add shows exactly what will run before you say yes, and Remove takes it out again
+- When a server is not in the list, all of the registry can be searched
+
 ## 1.6.1
 
 - A skill's page is arranged in parts: what it does, where it is from, its licence, when to use it, and then the instructions for Claude

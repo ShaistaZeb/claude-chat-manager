@@ -5,7 +5,7 @@ import type { Shelf } from "./shelf";
 import type { Closed } from "./search";
 import { screen } from "./words";
 
-type Tab = "chats" | "skills";
+type Tab = "chats" | "skills" | "servers";
 interface Heard {
   ready?: boolean;
   warm?: boolean;
@@ -13,13 +13,15 @@ interface Heard {
   tab?: Tab;
   find?: string;
   fresh?: boolean;
+  /** The whole registry should be searched, not only the list. */
+  every?: boolean;
   n?: number;
   chat?: string;
   skill?: string;
   open?: string;
 }
 
-/** The side panel: chats and skills, each with a search box over sections that fold like the editor's own. */
+/** The side panel: chats, skills and MCP servers, each with a search box over sections that fold like the editor's own. */
 export class Panel implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
   private last?: Snapshot;
@@ -27,7 +29,7 @@ export class Panel implements vscode.WebviewViewProvider {
   private found: Place[] = [];
   private focusNext?: Tab;
   /** Where the person was, put back when a hidden panel is shown again. */
-  private typed: Record<Tab, string> = { chats: "", skills: "" };
+  private typed: Record<Tab, string> = { chats: "", skills: "", servers: "" };
   private tab: Tab = "chats";
 
   constructor(private root: vscode.Uri, private finder: Finder, private shelf: Shelf, private opened: () => void) {}
@@ -76,6 +78,7 @@ export class Panel implements vscode.WebviewViewProvider {
     }
     if (m.typed && m.tab) [this.typed, this.tab] = [m.typed, m.tab];
     if (m.tab === "skills" && m.find !== undefined) this.send({ n: m.n, shelf: { groups: await this.shelf.look(m.find) } });
+    if (m.tab === "servers" && m.find !== undefined) this.send({ n: m.n, shelf: { groups: await this.shelf.servers(m.find, m.every) } });
     if (m.tab === "chats" && m.find) {
       try {
         const list = await this.finder.find(m.find, m.fresh);
@@ -113,14 +116,14 @@ export class Panel implements vscode.WebviewViewProvider {
 </head>
 <body>
 <div id="top">
-<div id="tabs" role="tablist"><button role="tab" data-tab="chats" aria-selected="true">Chats</button><button role="tab" data-tab="skills" aria-selected="false" tabindex="-1">Skills</button></div>
+<div id="tabs" role="tablist"><button role="tab" data-tab="chats" aria-selected="true">Chats</button><button role="tab" data-tab="skills" aria-selected="false" tabindex="-1">Skills</button><button role="tab" data-tab="servers" aria-selected="false" tabindex="-1">MCP</button></div>
 <div id="find"><div id="field">
 <input id="q" type="text" placeholder="Search your chats" aria-label="Search your chats" role="combobox" aria-expanded="false" aria-controls="hits" autocomplete="off" spellcheck="false">
 <button id="clear" class="icon" title="Clear" aria-label="Clear" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 4.5 7 7m0-7-7 7"/></svg></button>
 </div></div>
 </div>
 <div id="hits" role="listbox" aria-label="Chats found" hidden></div>
-<div id="shelf" role="listbox" aria-label="Skills and plugins" hidden></div>
+<div id="shelf" role="listbox" aria-label="Found" hidden></div>
 <main id="now"></main>
 <p id="say" role="status" hidden></p>
 <template id="arrow"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4.5L12.5 6"/></svg></template>

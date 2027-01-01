@@ -7,7 +7,8 @@ const path = require("path");
 const home = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "claude-chats-"));
 process.env.CLAUDE_CONFIG_DIR = home;
 const zlib = require("zlib");
-const { Skills, nightly, fits, best, placeOf } = require("../out/skills");
+const { nightly } = require("../out/daily");
+const { Skills, fits, best, placeOf } = require("../out/skills");
 const collect = require("../tools/skills");
 const { arranged, skill, inside, ownSkills, readme, untitled } = require("../out/shop");
 test.after(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -65,8 +66,8 @@ test("a new list is fetched once a day, and a bad one or no connection leaves th
 
 test("the nightly list is looked for in the extension's own repository, once it has one", () => {
   const at = "https://raw.githubusercontent.com/me/chat.manager/list/skills.json.gz";
-  for (const r of ["https://github.com/me/chat.manager", { type: "git", url: "https://github.com/me/chat.manager.git" }, "git@github.com:me/chat.manager.git"]) assert.equal(nightly(r), at);
-  for (const r of [undefined, {}, "https://example.com/me/x"]) assert.equal(nightly(r), undefined);
+  for (const r of ["https://github.com/me/chat.manager", { type: "git", url: "https://github.com/me/chat.manager.git" }, "git@github.com:me/chat.manager.git"]) assert.equal(nightly(r, "skills.json.gz"), at);
+  for (const r of [undefined, {}, "https://example.com/me/x"]) assert.equal(nightly(r, "skills.json.gz"), undefined);
 });
 
 /** A pretend GitHub: repositories with their files, and a note of every tree and text asked for. */

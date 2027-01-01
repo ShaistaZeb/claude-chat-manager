@@ -21,11 +21,12 @@ button.quiet { border-color: color-mix(in srgb, var(--ink) 28%, transparent); co
 button.quiet:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .vscode-high-contrast button { border-color: var(--vscode-contrastBorder); color: var(--ink); background: none; }
 .act + .act { margin-top: 0.6em; }
+.act:not(:has(span)) { display: inline-flex; margin-right: 0.6em; }
 button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
 button:disabled { border: 1px dashed color-mix(in srgb, var(--ink) 35%, transparent); color: var(--quiet); background: none; cursor: default; }
 dl { display: grid; grid-template-columns: 7em 1fr; gap: 0.6em 1.8em; margin: 1.6em 0 0; padding: 1.3em 0 0; border-top: 1px solid var(--line); }
 dt { color: var(--quiet); }
-dd { margin: 0; overflow-wrap: anywhere; }
+dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 article { margin-top: 1.6em; border-top: 1px solid var(--line); }
 article:empty, header p:empty { display: none; }
 article :is(h1, h2, h3, h4) { margin: 1.6em 0 0.5em; font-weight: 600; line-height: 1.3; }

@@ -5,10 +5,9 @@
 // It asks GitHub's own API and nothing else, slowly. list/seen.json.gz holds what it saw last time, so it asks only about
 // repositories that have changed. The list holds each skill's name, place and licence. A line about what it does is kept
 // only when its licence is an open one; the rest of its text is never kept.
-const { execFileSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
-const zlib = require("zlib");
+const { ask, each, left, load, save } = require("./github");
 
 const LIST = path.join(__dirname, "../list/skills.json.gz");
 const SEEN = path.join(__dirname, "../list/seen.json.gz");
@@ -20,7 +19,6 @@ const SAME_NAME = 3;
 const EACH = 200; // from one repository: a few hold thousands, copied from all over
 const MOST = 20_000; // everybody fetches the list once a day, so it has to stay small
 const ABOUT = 180;
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Open licences: anybody may pass the text on, with credit. */
 const OPEN = [
@@ -61,41 +59,6 @@ function short(text) {
   return sentence && sentence.length <= ABOUT ? sentence : `${text.slice(0, ABOUT).replace(/\s+\S*$/, "")}...`;
 }
 
-let token;
-let left; // how many more questions GitHub answers this hour
-/** Asks GitHub's API, and waits as long as GitHub says when that was too often. */
-async function ask(where, body) {
-  token ??= process.env.GITHUB_TOKEN || execFileSync("gh", ["auth", "token"], { encoding: "utf8" }).trim();
-  for (let turn = 1; turn < 6; turn++) {
-    const r = await fetch(`https://api.github.com/${where}`, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), signal: AbortSignal.timeout(40_000),
-      headers: { authorization: `Bearer ${token}`, "user-agent": "skills-list", accept: "application/vnd.github+json" } }).catch(() => undefined);
-    if (!body && r) left = Number(r.headers.get("x-ratelimit-remaining"));
-    if (r?.ok) {
-      const answer = await r.json().catch(() => undefined);
-      if (body ? answer?.data : answer) return body ? answer.data : answer;
-    }
-    if (r?.status === 401) throw new Error("GitHub did not accept the sign-in.");
-    if ([404, 409, 451].includes(r?.status)) return undefined; // gone, empty or blocked
-    const reset = r?.headers.get("x-ratelimit-remaining") === "0" && Number(r.headers.get("x-ratelimit-reset")) - Date.now() / 1000 + 1;
-    const pause = Math.ceil(Number(r?.headers.get("retry-after")) || reset || turn * 5);
-    if (pause > 600) throw new Error(`GitHub has been asked too much. Try again in ${Math.ceil(pause / 60)} min.`);
-    if (pause > 30) console.log(`GitHub asked for a pause of ${pause} s`);
-    await wait(pause * 1000);
-  }
-  throw new Error(`GitHub did not answer ${where}.`);
-}
-
-/** Does the same to every item, a few at a time, and says how far it is. */
-async function each(what, items, few, act) {
-  let next = 0, done = 0;
-  await Promise.all(Array.from({ length: few }, async () => {
-    while (next < items.length) {
-      await act(items[next++]);
-      if (++done % Math.ceil(items.length / 20) === 0 || done === items.length) console.log(`${what} ${done}/${items.length}`);
-    }
-  }));
-}
-
 async function repositories(ask) {
   const all = new Map();
   await each("searches", SEARCHES, 2, async (q) => {
@@ -118,7 +81,7 @@ async function look(ask, repos, seen) {
   const changed = repos.filter((r) => seen.repos[r.repo]?.head !== r.head);
   let waiting = 0;
   await each("changed repositories", changed, 4, async (r) => {
-    if (left < SPARE) return void waiting++;
+    if (left() < SPARE) return void waiting++;
     const tree = ((await ask(`repos/${r.repo}/git/trees/${r.head}?recursive=1`))?.tree ?? []).filter((f) => f.type === "blob");
     const licences = new Map(tree.filter((f) => /\/licen[sc]e(\.\w+)?$/i.test(f.path)).map((f) => [path.posix.dirname(f.path), f.sha]));
     const skills = tree.filter((f) => /(^|\/)SKILL\.md$/.test(f.path) && !NOT.test(f.path)).map((f) => [path.posix.dirname(f.path), f.sha, licences.get(path.posix.dirname(f.path)) ?? ""]);
@@ -201,9 +164,6 @@ function list(skills) {
 }
 
 module.exports = { licence, top, short, list, collect };
-
-const load = (f) => (fs.existsSync(f) ? JSON.parse(zlib.gunzipSync(fs.readFileSync(f))) : undefined);
-const save = (f, what) => (fs.mkdirSync(path.dirname(f), { recursive: true }), fs.writeFileSync(f, zlib.gzipSync(JSON.stringify(what), { level: 9 })));
 
 if (require.main === module) (async () => {
   const seen = load(SEEN) ?? { repos: {}, texts: {} };

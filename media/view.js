@@ -50,7 +50,7 @@ function section(g) {
       fold();
     };
     fold();
-    return { root, count, inside, stays: ["added", "yours", "shared"].includes(g.id) };
+    return { root, count, inside, stays: ["added", "yours", "shared", "mine", "registry"].includes(g.id) };
   });
 }
 
@@ -126,8 +126,8 @@ function showChats() {
 /* ---- Tabs and the search box ---- */
 
 let tab = "chats";
-const typed = { chats: "", skills: "" };
-const ASK = { chats: "Search your chats", skills: "Search skills and plugins" };
+const typed = { chats: "", skills: "", servers: "" };
+const ASK = { chats: "Search your chats", skills: "Search skills and plugins", servers: "Search MCP servers" };
 let asked = 0;
 let picked = 0;
 let slow;
@@ -151,12 +151,13 @@ for (const t of tabs) {
   t.onclick = () => open(t.dataset.tab);
   t.onkeydown = (e) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    open(tab === "chats" ? "skills" : "chats");
-    tabs.find((x) => x.dataset.tab === tab).focus();
+    const next = tabs[(tabs.indexOf(t) + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+    open(next.dataset.tab);
+    next.focus();
   };
 }
 
-function find(fresh) {
+function find(fresh, every) {
   const query = q.value.trim();
   typed[tab] = q.value;
   $("clear").hidden = !q.value;
@@ -164,8 +165,8 @@ function find(fresh) {
   asked++;
   now.hidden = tab !== "chats" || Boolean(query);
   hits.hidden = true;
-  shelf.hidden = tab !== "skills" || !shelf.children.length;
-  vscode.postMessage({ typed, tab, find: query, n: asked, fresh });
+  shelf.hidden = tab === "chats" || shelf.dataset.of !== tab;
+  vscode.postMessage({ typed, tab, find: query, n: asked, fresh, every });
   if (tab === "chats" && !query) {
     hits.replaceChildren();
     q.setAttribute("aria-expanded", "false");
@@ -176,7 +177,7 @@ function find(fresh) {
   }
   if (tab === "chats") hits.hidden = !hits.children.length;
   put(say);
-  slow = setTimeout(() => put(say, tab === "chats" ? "Searching" : "Getting the list of skills"), 400);
+  slow = setTimeout(() => put(say, tab === "chats" || every ? "Searching" : "Getting the list"), 400);
 }
 
 /** The text with the words that were searched for picked out. */
@@ -187,13 +188,13 @@ function marked(text, words) {
 }
 
 /** Something found. One that has only a name is a plain line, any other a card. */
-function hit(id, message, ...inside) {
+function hit(id, act, ...inside) {
   const root = el("div", `hit ${inside.length > 1 ? "card" : "plain"}`, ...inside);
   root.id = id;
   root.setAttribute("role", "option");
   root.onclick = () => {
     pick(found().indexOf(root));
-    vscode.postMessage(message);
+    act();
   };
   return root;
 }
@@ -203,7 +204,7 @@ function showHits({ list, error }) {
   hits.replaceChildren(...list.map((h, i) => {
     const cut = el("div", "cut", ...marked(h.title, h.words));
     cut.title = h.title;
-    return hit(`hit-${i}`, { chat: h.id }, cut, el("div", "said", h.you ? "You: " : "", ...marked(h.text, h.words)), el("div", "where", el("span", "folder", h.folder), el("span", "", h.when)));
+    return hit(`hit-${i}`, () => vscode.postMessage({ chat: h.id }), cut, el("div", "said", h.you ? "You: " : "", ...marked(h.text, h.words)), el("div", "where", el("span", "folder", h.folder), el("span", "", h.when)));
   }));
   hits.hidden = !list.length;
 }
@@ -217,13 +218,15 @@ function showShelf({ groups }) {
       ...g.items.map((i) => {
         const cut = el("div", "cut", ...marked(i.name, words));
         cut.title = i.name;
-        return hit(`skill-${i.id}`, { skill: i.id }, cut, ...(i.about ? [el("div", "said", ...marked(i.about, words))] : []));
+        return hit(`skill-${i.id}`, () => vscode.postMessage({ skill: i.id }), cut, ...(i.about ? [el("div", "said", ...marked(i.about, words))] : []), ...(i.by ? [el("div", "where", el("span", "folder", i.by))] : []));
       }),
       ...(g.note ? [el("p", "more", g.note)] : []),
+      ...(g.every ? [hit("every", () => find(false, true), el("div", "every", g.every))] : []),
     );
     put(s.count, g.count.toLocaleString());
     return s.root;
   }));
+  shelf.dataset.of = groups.length ? tab : "";
   shelf.hidden = !groups.length;
 }
 
@@ -272,7 +275,7 @@ window.addEventListener("message", ({ data }) => {
     screen = data;
     showChats();
   } else if (data.n) answer(data);
-  else if (data.again) tab === "skills" && find();
+  else if (data.again) tab !== "chats" && find();
   else if (data.typed) {
     Object.assign(typed, data.typed);
     open(data.tab);

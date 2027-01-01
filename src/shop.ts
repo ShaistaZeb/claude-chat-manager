@@ -128,11 +128,16 @@ export function program(extension?: string): string {
   return places.map((d) => path.join(d, exe)).find((f) => fs.existsSync(f)) ?? exe;
 }
 
-export function change(action: "install" | "uninstall", id: string, claude = program()): Promise<string> {
-  return new Promise((ok, no) =>
-    execFile(claude, ["plugin", action, id], { timeout: 120_000, windowsHide: true, env: { ...process.env, ...homeEnv() } }, (e, o, err) => {
+/** Runs the claude program. What it is told to read stays out of the list of running programs, which others can see. */
+export function claude(program: string, args: string[], { cwd, input }: { cwd?: string; input?: string } = {}): Promise<string> {
+  return new Promise((ok, no) => {
+    const p = execFile(program, args, { cwd, timeout: 120_000, windowsHide: true, env: { ...process.env, ...homeEnv() } }, (e, o, err) => {
       if (!e) return ok(o.trim());
       no(new Error((e as NodeJS.ErrnoException).code === "ENOENT" ? "Claude Code was not found on this computer." : (err || o || e.message).trim()));
-    }),
-  );
+    });
+    p.stdin?.on("error", () => {}); // it may end without reading
+    p.stdin?.end(input);
+  });
 }
+
+export const change = (action: "install" | "uninstall", id: string, exe = program()) => claude(exe, ["plugin", action, id]);

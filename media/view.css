@@ -102,6 +102,7 @@ button.name:hover, .hit:hover { background: var(--hover); }
 .hit.plain .cut { font-weight: 400; }
 .hit[aria-selected="true"] { background: color-mix(in srgb, var(--sea) 20%, transparent); }
 .vscode-high-contrast .hit[aria-selected="true"] { background: none; outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.every { color: var(--accent); }
 .said, .where, .more, #say { font-size: var(--small); color: var(--quiet); }
 .said { margin-top: 0.15em; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .where { display: flex; justify-content: space-between; gap: 0.8em; margin-top: 0.35em; white-space: nowrap; }

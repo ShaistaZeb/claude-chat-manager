@@ -1,6 +1,7 @@
 import * as path from "path";
 import * as vscode from "vscode";
 import { Desk, Ring, watch } from "./calls";
+import { nightly } from "./daily";
 import { cleanUp } from "./dialogs";
 import { Finder, folders } from "./find";
 import { Guard } from "./guard";
@@ -10,8 +11,9 @@ import { Panel } from "./panel";
 import { Probe, Snapshot } from "./probe";
 import { Notes } from "./restart";
 import { Closed, Recent } from "./search";
+import { Servers } from "./servers";
 import { Shelf } from "./shelf";
-import { nightly, Skills } from "./skills";
+import { Skills } from "./skills";
 import { claudeHome, play, useHome } from "./system";
 import { statusBar } from "./words";
 
@@ -30,8 +32,8 @@ export function activate(context: vscode.ExtensionContext) {
   const loader = new Loader();
   const finder = new Finder(context.globalStorageUri.fsPath);
   const media = vscode.Uri.joinPath(context.extensionUri, "media");
-  const skills = new Skills(vscode.Uri.joinPath(media, "skills.json.gz").fsPath, context.globalStorageUri.fsPath, nightly(context.extension.packageJSON.repository));
-  const shelf = new Shelf(media, skills, () => panel.again());
+  const list = (file: string) => [vscode.Uri.joinPath(media, file).fsPath, context.globalStorageUri.fsPath, nightly(context.extension.packageJSON.repository, file)] as const;
+  const shelf = new Shelf(media, new Skills(...list("skills.json.gz")), new Servers(...list("servers.json.gz")), () => panel.again());
   const panel: Panel = new Panel(context.extensionUri, finder, shelf, () => void tick());
   const look = () => probe.look().catch((e) => (log.error("Looking at the chats failed", e), last));
   const guard = new Guard(new Notes(vscode.Uri.joinPath(context.globalStorageUri, "jobs").fsPath), async () => {
@@ -133,6 +135,7 @@ export function activate(context: vscode.ExtensionContext) {
     command("claudeChats.soundOn", () => setSound(undefined)),
     command("claudeChats.cleanUp", cleanUp),
     command("claudeChats.add", () => panel.search("skills")),
+    command("claudeChats.servers", () => panel.search("servers")),
     command("claudeChats.guide", () => shelf.guide(context.extensionUri.fsPath)),
   );
   void tick();

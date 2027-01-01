@@ -1,13 +1,13 @@
-# Makes the list of skills again every night and puts it on the branch `list`, where people's editors fetch it.
+# Makes the lists of skills and MCP servers again every night and puts them on the branch `list`, where people's editors fetch it.
 # Only that branch is written to, and always as one commit, so the repository does not grow.
-name: Skills list
+name: Lists
 on:
   schedule:
     - cron: "23 2 * * *"
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: skills-list
+concurrency: lists
 jobs:
   list:
     if: ${{ !github.event.repository.fork }}
@@ -22,7 +22,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node tools/skills.js
+      # When one of them fails, its last list stays and the other is still made. The run is then marked as failed at the end.
+      - id: skills
+        run: node tools/skills.js
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - id: servers
+        run: node tools/servers.js
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - working-directory: list
@@ -30,6 +38,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --orphan today
-          git add skills.json.gz seen.json.gz
-          git commit -m "Skills list of $(date -u +%F)"
+          git add --all
+          git commit -m "Lists of $(date -u +%F)"
           git push --force origin today:list
+      - if: ${{ steps.skills.outcome == 'failure' || steps.servers.outcome == 'failure' }}
+        run: exit 1

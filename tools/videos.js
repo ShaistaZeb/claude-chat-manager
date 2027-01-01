@@ -1,5 +1,5 @@
 // Records the videos in docs/ from the real extension, with pretend chats (tools/pretend.py).
-// Run: npm run build && node tools/videos.js [watch restart search clean skills]
+// Run: npm run build && node tools/videos.js [watch restart search clean skills servers]
 // Needs macOS or Linux, VS Code, Claude Code, python3 and ffmpeg.
 const { spawn, execFileSync } = require("child_process");
 const fs = require("fs");
@@ -99,6 +99,15 @@ class Window {
     if (!box) throw new Error(`${this.name}: nothing in the panel at ${selector}`);
     const [l, t] = await this.page.run(`(() => { const side = document.querySelector(".part.sidebar").getBoundingClientRect(); const r = [...document.querySelectorAll("iframe.webview")].map((e) => e.getBoundingClientRect()).find((r) => r.width && r.x < side.right); return [r.x, r.y]; })()`);
     return this.go(l + box[0], t + box[1]);
+  }
+  /* The page about a skill or server, beside the panel. */
+  async inEditor(selector) {
+    const [l, t] = await this.page.run(`(() => { const side = document.querySelector(".part.sidebar").getBoundingClientRect(); const r = [...document.querySelectorAll("iframe.webview")].map((e) => e.getBoundingClientRect()).find((r) => r.width && r.x >= side.right); return [r.x, r.y]; })()`);
+    for (const p of await this.pages()) if (/^vscode-webview/.test(p.url)) {
+      const box = await (await connect(p.webSocketDebuggerUrl)).run(`(() => { const r = document.getElementById("active-frame")?.contentDocument.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+      if (box) return this.go(l + box[0], t + box[1]);
+    }
+    throw new Error(`${this.name}: nothing in the editor at ${selector}`);
   }
   async on(selector, text) {
     const box = await this.page.run(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.offsetWidth && (${JSON.stringify(text ?? "")} === "" || (e.innerText || e.ariaLabel || "").trim().startsWith(${JSON.stringify(text ?? "")}))); const r = e?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; })()`);
@@ -241,12 +250,21 @@ const scenes = {
       await w.inPanel("#q", 0.4), await w.click(), await (await w.panel()).run(`document.getElementById("active-frame").contentDocument.getElementById("q").select()`);
       await w.type("broken links", await w.panel(), 90), await wait(1200);
       await w.inPanel("#in-yours .hit", 0.4), await w.click(), await wait(2200);
-      const page = (await w.page.run(`(() => { const side = document.querySelector(".part.sidebar").getBoundingClientRect(); const r = [...document.querySelectorAll("iframe.webview")].map((e) => e.getBoundingClientRect()).find((r) => r.width && r.x >= side.right); return [r.x, r.y]; })()`));
-      for (const p of await w.pages()) if (/^vscode-webview/.test(p.url)) {
-        const box = await (await connect(p.webSocketDebuggerUrl)).run(`(() => { const r = document.getElementById("active-frame")?.contentDocument.querySelector("[data-does=change]")?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; })()`);
-        if (box) await w.go(page[0] + box[0], page[1] + box[1]);
-      }
-      await wait(500), await w.click(), await w.until(NOTE), await wait(3000);
+      await w.inEditor("button.change"), await wait(500), await w.click(), await w.until(NOTE), await wait(3000);
+    });
+  },
+  async servers(w) {
+    fs.writeFileSync(at("claude/.claude.json"), JSON.stringify({ ...JSON.parse(fs.readFileSync(at("claude/.claude.json"), "utf8")), mcpServers: { playwright: { command: "npx", args: ["-y", "@playwright/mcp"] } } }));
+    await w.on(ICON), await w.click(), await wait(1500);
+    await w.record("servers", async () => {
+      await w.inPanel("[data-tab=servers]"), await w.click(), await wait(2500);
+      await w.inPanel("#q", 0.4), await w.click();
+      await w.type("notion", await w.panel(), 90), await wait(1300);
+      await w.inPanel("#in-registry .hit", 0.4), await w.click(), await wait(3500);
+      await w.inEditor("button.change"), await wait(500), await w.click();
+      await w.until(`!!document.querySelector(".monaco-dialog-box")`), await wait(3800);
+      // Nothing is added: a chat of Claude's own may be what runs this script.
+      await w.on(DIALOG, "Cancel"), await w.click(), await wait(1200);
     });
   },
 };
