@@ -1,6 +1,6 @@
 # Chat Manager for Claude Code
 
-See all your Claude Code chats in one place, and hear it when one needs you. There's nothing to set up. Just open **Claude Chats** in the side bar.
+See all your Claude Code chats in one place, and hear it when one needs you. There's nothing to set up. [Install it from the Marketplace](https://marketplace.visualstudio.com/items?itemName=zeb.claude-chat-manager) and open **Claude Chats** in the side bar.
 
 ## See what Claude is doing
 
